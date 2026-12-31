@@ -424,7 +424,7 @@ function getSuggestedColors(img) {
   for (let i = 0; i < data.length; i += 4) { rSum += data[i]; gSum += data[i+1]; bSum += data[i+2]; }
   const imgLum = luminance(rSum/total, gSum/total, bSum/total);
 
-  // Collect vivid/colorful pixels — skip near-black and near-white
+  // Collect vivid/colorful pixels - skip near-black and near-white
   const vivid = [];
   for (let i = 0; i < data.length; i += 4) {
     const r = data[i], g = data[i+1], b = data[i+2];
@@ -645,7 +645,7 @@ function buildSwatches(colors) {
     wrap.appendChild(s);
   });
 
-  // Custom color picker as 12th slot — palette icon
+  // Custom color picker as 12th slot - palette icon
   const customWrap = document.createElement('div');
   customWrap.style.cssText = 'position:relative;width:32px;height:32px;flex-shrink:0;';
 
@@ -729,7 +729,7 @@ function init() {
       a.href = url;
       a.download = (state.text || 'playlist-cover') + '.png';
       a.click();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     }, 'image/png');
   });
 
