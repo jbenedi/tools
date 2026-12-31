@@ -570,7 +570,7 @@ async function exportZip() {
   a.href = url;
   a.download = 'carousel-slices.zip';
   a.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 
   btn.textContent = 'Download All Slices (.zip)';
   btn.disabled = false;
