@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PDF Editor</title>
+<script src="https://jbenedict.com/assets/js/jquery.js"></script>
+<script src="https://jbenedict.com/assets/js/main.js" type="text/javascript" defer></script>
+<link rel="stylesheet" media="screen" href="https://jbenedict.com/assets/css/main.css">
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<script>if (typeof pdfjsLib === 'undefined') window.pdfjsLib = window['pdfjs-dist/build/pdf'];</script>
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0e0e0e; --surface: #161616; --surface2: #1f1f1f;
+    --border: #2a2a2a; --border2: #333;
+    --text: #e8e8e8; --text2: #888; --text3: #555;
+    --accent: #a30b00; --accent-dim: #8a0900;
+    --radius: 6px;
+    --font-sans: 'DM Sans', sans-serif; --font-mono: 'DM Mono', monospace;
+  }
+
+  body { background: var(--bg); color: var(--text); font-family: var(--font-sans); font-size: 14px; min-height: 100vh; display: grid; grid-template-rows: auto 1fr; padding-top: 115px; }
+
+  header { padding: 18px 28px; border-bottom: 1px solid var(--border); display: flex; align-items: baseline; gap: 14px; }
+  header h1 { font-size: 15px; font-weight: 500; letter-spacing: 0.02em; }
+  header span { font-size: 12px; color: var(--text3); font-family: var(--font-mono); }
+
+  .workspace { display: grid; grid-template-columns: 280px 1fr; height: calc(100vh - 115px - 53px); }
+
+  .sidebar { border-right: 1px solid var(--border); padding: 20px 20px 120px 20px; display: flex; flex-direction: column; gap: 20px; overflow-y: auto; max-height: 100%; }
+
+  .section-label { font-size: 10px; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text3); margin-bottom: 10px; }
+
+  .divider { height: 1px; background: var(--border); margin: 2px 0; }
+
+  .drop-zone { border: 1px dashed var(--border2); border-radius: var(--radius); padding: 20px 16px; text-align: center; cursor: pointer; transition: border-color 0.2s, background 0.2s; background: var(--surface); }
+  .drop-zone:hover, .drop-zone.dragover { border-color: var(--accent); background: rgba(163,11,0,0.04); }
+  .drop-zone input { display: none; }
+  .drop-zone .icon { font-size: 20px; color: var(--text3); margin-bottom: 6px; display: block; }
+  .drop-zone p { color: var(--text2); font-size: 12px; line-height: 1.5; }
+  .drop-zone p strong { color: var(--text); font-weight: 400; }
+
+  .info-row { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--text2); }
+  .info-val { font-family: var(--font-mono); font-size: 12px; color: var(--text); }
+
+  .action-btn { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text2); font-family: var(--font-sans); font-size: 12px; padding: 8px 10px; cursor: pointer; width: 100%; transition: all 0.15s; text-align: center; }
+  .action-btn:hover { border-color: var(--border2); color: var(--text); }
+  .action-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(163,11,0,0.06); }
+  .action-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .export-btn { background: var(--accent); color: #fff; border: none; border-radius: var(--radius); font-family: var(--font-sans); font-size: 13px; font-weight: 500; padding: 10px 16px; cursor: pointer; width: 100%; transition: background 0.15s; margin-top: 14px; }
+  .export-btn:hover { background: var(--accent-dim); }
+  .export-btn:disabled { background: var(--border2); color: var(--text3); cursor: not-allowed; }
+
+  /* Main area */
+  .main-area { display: flex; flex-direction: column; min-height: 0; }
+
+  .toolbar { padding: 10px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+  .tool-btn { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text2); font-family: var(--font-sans); font-size: 12px; padding: 6px 12px; cursor: pointer; transition: all 0.15s; }
+  .tool-btn:hover { border-color: var(--border2); color: var(--text); }
+  .tool-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(163,11,0,0.06); }
+  .tool-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .toolbar-sep { width: 1px; height: 20px; background: var(--border); margin: 0 4px; }
+
+  .tool-hint { font-size: 11px; color: var(--text3); font-family: var(--font-mono); margin-left: auto; }
+
+  /* Pages area */
+  .pages-area { flex: 1; overflow-y: auto; padding: 24px; display: flex; flex-wrap: wrap; gap: 16px; align-content: flex-start; background: var(--bg); background-image: radial-gradient(circle at 1px 1px, #1e1e1e 1px, transparent 0); background-size: 24px 24px; }
+
+  .placeholder-main { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: var(--text3); width: 100%; height: 100%; }
+  .placeholder-main svg { opacity: 0.2; }
+  .placeholder-main p { font-size: 13px; text-align: center; line-height: 1.6; }
+
+  /* Page thumbnail */
+  .page-thumb { position: relative; cursor: pointer; border-radius: 6px; transition: transform 0.15s; flex-shrink: 0; }
+  .page-thumb:hover { transform: translateY(-2px); }
+  .page-thumb.selected .thumb-canvas { outline: 2px solid var(--accent); }
+  .page-thumb.dragging { opacity: 0.3; }
+  .page-thumb.drag-over .thumb-canvas { outline: 2px solid var(--accent); }
+
+  .thumb-canvas { display: block; border-radius: 4px; box-shadow: 0 4px 16px rgba(0,0,0,0.5); background: #fff; }
+
+  .thumb-label { text-align: center; font-size: 10px; color: var(--text3); font-family: var(--font-mono); margin-top: 6px; }
+
+  .thumb-delete { position: absolute; top: 4px; right: 4px; background: rgba(0,0,0,0.7); border: 1px solid var(--border2); border-radius: 4px; color: var(--text3); font-size: 13px; width: 22px; height: 22px; display: none; align-items: center; justify-content: center; cursor: pointer; transition: all 0.15s; line-height: 1; }
+  .thumb-delete:hover { color: var(--accent); border-color: var(--accent); }
+  .page-thumb:hover .thumb-delete { display: flex; }
+
+  /* Crop overlay */
+  .crop-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.85); z-index: 100; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 20px; }
+
+  .crop-title { font-size: 13px; color: var(--text2); font-family: var(--font-mono); }
+
+  .crop-stage { position: relative; display: inline-block; cursor: crosshair; }
+
+  .crop-stage canvas { display: block; border-radius: 4px; }
+
+  .crop-rect { position: absolute; border: 2px solid #fff; background: rgba(255,255,255,0.05); pointer-events: none; box-shadow: 0 0 0 9999px rgba(0,0,0,0.5); }
+
+  .crop-actions { display: flex; gap: 10px; }
+
+  .crop-btn { border: none; border-radius: var(--radius); font-family: var(--font-sans); font-size: 13px; font-weight: 500; padding: 9px 20px; cursor: pointer; transition: background 0.15s; }
+  .crop-btn.confirm { background: var(--accent); color: #fff; }
+  .crop-btn.confirm:hover { background: var(--accent-dim); }
+  .crop-btn.cancel { background: var(--surface2); color: var(--text2); border: 1px solid var(--border2); }
+  .crop-btn.cancel:hover { color: var(--text); }
+
+  /* Progress */
+  .progress-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.7); z-index: 200; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 16px; }
+  .progress-label { font-size: 13px; color: var(--text2); font-family: var(--font-mono); }
+  .progress-bar { width: 300px; height: 3px; background: var(--border2); border-radius: 2px; overflow: hidden; }
+  .progress-fill { height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.1s; width: 0%; }
+
+  .footer { position: fixed; bottom: 0; left: 0; }
+</style>
+</head>
+<body>
+
+<div id="importheader"></div>
+
+<header>
+  <h1>PDF Editor</h1>
+  <span>Rearrange, remove, and crop pages</span>
+</header>
+
+<div class="workspace">
+  <div class="sidebar">
+
+    <div>
+      <div class="section-label">Add Pages</div>
+      <div class="drop-zone" id="dropZone">
+        <input type="file" id="fileInput" accept=".pdf,application/pdf" multiple>
+        <span class="icon">+</span>
+        <p><strong>Add PDF</strong><br>or click to browse</p>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div>
+      <div class="info-row"><span>Total pages</span><span class="info-val" id="totalPages">-</span></div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div style="display:flex; flex-direction:column; gap:8px;">
+      <div class="section-label">Actions</div>
+      <button class="action-btn" id="selectAllBtn" disabled>Select all</button>
+      <button class="action-btn" id="deleteSelBtn" disabled>Delete selected</button>
+    </div>
+
+    <div class="divider"></div>
+
+    <button class="export-btn" id="exportBtn" disabled>Download PDF</button>
+
+  </div>
+
+  <div class="main-area">
+    <div class="toolbar" id="toolbar">
+      <button class="tool-btn active" id="toolSelect" title="Select / Reorder">Select</button>
+      <button class="tool-btn" id="toolCrop" title="Crop a page" disabled>Crop</button>
+      <div class="toolbar-sep"></div>
+      <span class="tool-hint" id="toolHint">Drop a PDF to get started</span>
+    </div>
+
+    <div class="pages-area" id="pagesArea">
+      <div class="placeholder-main" id="placeholderMain">
+        <svg width="64" height="64" viewBox="0 0 64 64" fill="none">
+          <rect x="8" y="6" width="32" height="42" rx="3" stroke="#888" stroke-width="1.5"/>
+          <path d="M30 6 L40 16" stroke="#888" stroke-width="1.5"/>
+          <rect x="30" y="6" width="10" height="10" rx="1" stroke="#888" stroke-width="1.5"/>
+          <line x1="16" y1="26" x2="32" y2="26" stroke="#888" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="16" y1="32" x2="32" y2="32" stroke="#888" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="16" y1="38" x2="24" y2="38" stroke="#888" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+        <p>Add a PDF to start editing</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Crop overlay -->
+<div class="crop-overlay" id="cropOverlay" style="display:none;">
+  <span class="crop-title" id="cropTitle">Draw a crop area</span>
+  <div class="crop-stage" id="cropStage">
+    <canvas id="cropCanvas"></canvas>
+    <div class="crop-rect" id="cropRect" style="display:none;"></div>
+  </div>
+  <div class="crop-actions">
+    <button class="crop-btn cancel" id="cropCancel">Cancel</button>
+    <button class="crop-btn confirm" id="cropConfirm" disabled>Apply Crop</button>
+  </div>
+</div>
+
+<!-- Progress overlay -->
+<div class="progress-overlay" id="progressOverlay">
+  <span class="progress-label" id="progressLabel">Processing...</span>
+  <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+</div>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+  'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+
+// State
+// pages: [{ pdfDoc, pageIndex, canvas, cropBox: null | {x,y,w,h} as fraction of page }]
+const state = {
+  pages: [],       // { pdfDocIndex, pageIndex, thumbCanvas, cropBox }
+  pdfDocs: [],     // raw PDFDocument objects (pdf-lib)
+  pdfJsDocs: [],   // pdfjsLib docs for rendering
+  selected: new Set(),
+  activeTool: 'select',
+  cropPageIndex: null,
+};
+
+const THUMB_W = 140;
+
+// ── Load PDF ──────────────────────────────────────────────────────
+
+async function loadPDFs(files) {
+  const failed = [];
+  for (const file of Array.from(files)) {
+    if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') continue;
+    try {
+      const buf = await file.arrayBuffer();
+
+      // pdfjs doc for rendering (also the first thing to reject on encrypted/corrupt files)
+      // isEvalSupported:false closes the font-eval hole in pdf.js 3.x (CVE-2024-4367)
+      const pdfJsDoc = await pdfjsLib.getDocument({ data: buf.slice(0), isEvalSupported: false }).promise;
+
+      // pdf-lib doc for export
+      const pdfLibDoc = await PDFLib.PDFDocument.load(buf, { ignoreEncryption: true });
+      if (pdfLibDoc.isEncrypted) { failed.push(file.name + ' (password-protected)'); continue; }
+
+      const pdfLibIdx = state.pdfDocs.length;
+      state.pdfDocs.push(pdfLibDoc);
+      const pdfJsIdx = state.pdfJsDocs.length;
+      state.pdfJsDocs.push(pdfJsDoc);
+
+      for (let i = 0; i < pdfLibDoc.getPageCount(); i++) {
+        state.pages.push({ pdfLibIdx, pdfJsIdx, pageIndex: i, cropBox: null });
+      }
+    } catch (err) {
+      console.error(err);
+      failed.push(file.name);
+    }
+  }
+
+  await renderAllThumbs();
+  renderGrid();
+  updateUI();
+  if (failed.length) alert("Couldn't open: " + failed.join(', ') + '\n\nThe file may be corrupt or password-protected.');
+}
+
+// ── Render thumbnails ─────────────────────────────────────────────
+
+async function renderThumb(pageObj) {
+  const pdfJsDoc = state.pdfJsDocs[pageObj.pdfJsIdx];
+  const page = await pdfJsDoc.getPage(pageObj.pageIndex + 1);
+  // Remember the page's visible box (user space) and rotation so crops can be mapped back accurately
+  pageObj.view = page.view;       // [x0, y0, x1, y1] = CropBox clipped to MediaBox
+  pageObj.rotate = page.rotate;   // 0 / 90 / 180 / 270
+  const viewport = page.getViewport({ scale: 1 });
+  const scale = THUMB_W / viewport.width;
+  const scaledVp = page.getViewport({ scale });
+
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(scaledVp.width);
+  canvas.height = Math.round(scaledVp.height);
+  canvas.className = 'thumb-canvas';
+
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  await page.render({ canvasContext: ctx, viewport: scaledVp }).promise;
+
+  // Draw crop indicator if cropped
+  if (pageObj.cropBox) {
+    const cb = pageObj.cropBox;
+    ctx.strokeStyle = 'rgba(163,11,0,0.8)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 2]);
+    ctx.strokeRect(cb.x * canvas.width, cb.y * canvas.height, cb.w * canvas.width, cb.h * canvas.height);
+    ctx.setLineDash([]);
+  }
+
+  pageObj.thumbCanvas = canvas;
+}
+
+async function renderAllThumbs() {
+  // Only render pages that don't have a thumbnail yet (adding a 2nd PDF shouldn't redo the 1st)
+  for (const p of state.pages) {
+    if (!p.thumbCanvas) await renderThumb(p);
+  }
+}
+
+// ── Render page grid ──────────────────────────────────────────────
+
+function renderGrid() {
+  const area = document.getElementById('pagesArea');
+  area.innerHTML = '';
+
+  if (!state.pages.length) {
+    area.innerHTML = `<div class="placeholder-main" id="placeholderMain">
+      <svg width="64" height="64" viewBox="0 0 64 64" fill="none">
+        <rect x="8" y="6" width="32" height="42" rx="3" stroke="#888" stroke-width="1.5"/>
+        <path d="M30 6 L40 16" stroke="#888" stroke-width="1.5"/>
+        <rect x="30" y="6" width="10" height="10" rx="1" stroke="#888" stroke-width="1.5"/>
+        <line x1="16" y1="26" x2="32" y2="26" stroke="#888" stroke-width="1.5" stroke-linecap="round"/>
+        <line x1="16" y1="32" x2="32" y2="32" stroke="#888" stroke-width="1.5" stroke-linecap="round"/>
+        <line x1="16" y1="38" x2="24" y2="38" stroke="#888" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+      <p>Add a PDF to start editing</p>
+    </div>`;
+    return;
+  }
+
+  let dragSrc = null;
+
+  state.pages.forEach((pageObj, i) => {
+    const thumb = document.createElement('div');
+    thumb.className = 'page-thumb' + (state.selected.has(i) ? ' selected' : '');
+    thumb.dataset.index = i;
+    thumb.draggable = true;
+
+    const canvas = pageObj.thumbCanvas;
+    thumb.appendChild(canvas);
+
+    const label = document.createElement('div');
+    label.className = 'thumb-label';
+    label.textContent = `Page ${i + 1}${pageObj.cropBox ? ' ✂' : ''}`;
+    thumb.appendChild(label);
+
+    const del = document.createElement('button');
+    del.className = 'thumb-delete';
+    del.textContent = '×';
+    del.addEventListener('click', e => { e.stopPropagation(); deletePage(i); });
+    thumb.appendChild(del);
+
+    // Click
+    thumb.addEventListener('click', () => {
+      if (state.activeTool === 'crop') {
+        openCrop(i);
+        return;
+      }
+      if (state.selected.has(i)) {
+        state.selected.delete(i);
+      } else {
+        state.selected.add(i);
+      }
+      renderGrid();
+      updateUI();
+    });
+
+    // Drag to reorder
+    thumb.addEventListener('dragstart', e => {
+      dragSrc = i;
+      thumb.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+    });
+    thumb.addEventListener('dragend', () => thumb.classList.remove('dragging'));
+    thumb.addEventListener('dragover', e => { e.preventDefault(); thumb.classList.add('drag-over'); });
+    thumb.addEventListener('dragleave', () => thumb.classList.remove('drag-over'));
+    thumb.addEventListener('drop', e => {
+      e.preventDefault();
+      thumb.classList.remove('drag-over');
+      if (dragSrc === null || dragSrc === i) return;
+      const moved = state.pages.splice(dragSrc, 1)[0];
+      state.pages.splice(i, 0, moved);
+      state.selected.clear();
+      dragSrc = null;
+      renderGrid();
+      updateUI();
+    });
+
+    area.appendChild(thumb);
+  });
+}
+
+function updateUI() {
+  const n = state.pages.length;
+  document.getElementById('totalPages').textContent = n || '-';
+  document.getElementById('exportBtn').disabled = n === 0;
+  document.getElementById('selectAllBtn').disabled = n === 0;
+  document.getElementById('deleteSelBtn').disabled = state.selected.size === 0;
+  document.getElementById('toolCrop').disabled = n === 0;
+
+  const hint = document.getElementById('toolHint');
+  if (n === 0) hint.textContent = 'Drop a PDF to get started';
+  else if (state.activeTool === 'select') hint.textContent = 'Click to select · drag to reorder · hover for delete';
+  else hint.textContent = 'Click a page to set crop area';
+}
+
+function deletePage(i) {
+  state.pages.splice(i, 1);
+  state.selected.delete(i);
+  // Remap selected indices
+  const newSel = new Set();
+  state.selected.forEach(idx => { if (idx < i) newSel.add(idx); else if (idx > i) newSel.add(idx - 1); });
+  state.selected.clear();
+  newSel.forEach(idx => state.selected.add(idx));
+  renderGrid();
+  updateUI();
+}
+
+// ── Crop ──────────────────────────────────────────────────────────
+
+let cropDraw = { active: false, x0: 0, y0: 0, x1: 0, y1: 0 };
+const CROP_MAX = 700;
+
+async function openCrop(pageIdx) {
+  state.cropPageIndex = pageIdx;
+  const pageObj = state.pages[pageIdx];
+  const pdfJsDoc = state.pdfJsDocs[pageObj.pdfJsIdx];
+  const page = await pdfJsDoc.getPage(pageObj.pageIndex + 1);
+  const vp = page.getViewport({ scale: 1 });
+  // Fit the page inside the window so the Apply/Cancel buttons never fall off-screen on small laptops
+  const maxH = Math.min(CROP_MAX, window.innerHeight - 170);
+  const maxW = Math.min(CROP_MAX, window.innerWidth - 60);
+  const scale = Math.min(1, maxW / vp.width, maxH / vp.height);
+  const scaledVp = page.getViewport({ scale });
+
+  const canvas = document.getElementById('cropCanvas');
+  canvas.width = Math.round(scaledVp.width);
+  canvas.height = Math.round(scaledVp.height);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  await page.render({ canvasContext: ctx, viewport: scaledVp }).promise;
+
+  // Pre-fill existing crop
+  const rect = document.getElementById('cropRect');
+  const cb = pageObj.cropBox;
+  if (cb) {
+    cropDraw = {
+      active: false,
+      x0: cb.x * canvas.width, y0: cb.y * canvas.height,
+      x1: (cb.x + cb.w) * canvas.width, y1: (cb.y + cb.h) * canvas.height,
+    };
+    updateCropRect();
+    document.getElementById('cropConfirm').disabled = false;
+  } else {
+    rect.style.display = 'none';
+    document.getElementById('cropConfirm').disabled = true;
+    cropDraw = { active: false, x0: 0, y0: 0, x1: 0, y1: 0 };
+  }
+
+  document.getElementById('cropTitle').textContent = `Crop page ${pageIdx + 1} - draw a region`;
+  document.getElementById('cropOverlay').style.display = 'flex';
+}
+
+function updateCropRect() {
+  const rect = document.getElementById('cropRect');
+  const x = Math.min(cropDraw.x0, cropDraw.x1);
+  const y = Math.min(cropDraw.y0, cropDraw.y1);
+  const w = Math.abs(cropDraw.x1 - cropDraw.x0);
+  const h = Math.abs(cropDraw.y1 - cropDraw.y0);
+  if (w < 2 || h < 2) { rect.style.display = 'none'; return; }
+  rect.style.display = 'block';
+  rect.style.left = x + 'px';
+  rect.style.top = y + 'px';
+  rect.style.width = w + 'px';
+  rect.style.height = h + 'px';
+}
+
+function getCanvasPos(e) {
+  const canvas = document.getElementById('cropCanvas');
+  const r = canvas.getBoundingClientRect();
+  const sx = r.width ? canvas.width / r.width : 1;
+  const sy = r.height ? canvas.height / r.height : 1;
+  return {
+    x: Math.max(0, Math.min(canvas.width, (e.clientX - r.left) * sx)),
+    y: Math.max(0, Math.min(canvas.height, (e.clientY - r.top) * sy)),
+  };
+}
+
+// Pointer events + pointer capture: works with touch/pen, and the drag still ends
+// cleanly if the cursor leaves the canvas (e.g. dragging out past the page edge).
+const cropCanvasEl = document.getElementById('cropCanvas');
+cropCanvasEl.style.touchAction = 'none';
+
+cropCanvasEl.addEventListener('pointerdown', e => {
+  if (e.button !== undefined && e.button !== 0) return;
+  cropCanvasEl.setPointerCapture(e.pointerId);
+  const pos = getCanvasPos(e);
+  cropDraw = { active: true, x0: pos.x, y0: pos.y, x1: pos.x, y1: pos.y };
+  document.getElementById('cropRect').style.display = 'none';
+  document.getElementById('cropConfirm').disabled = true;
+});
+
+cropCanvasEl.addEventListener('pointermove', e => {
+  if (!cropDraw.active) return;
+  const pos = getCanvasPos(e);
+  cropDraw.x1 = pos.x; cropDraw.y1 = pos.y;
+  updateCropRect();
+});
+
+function endCropDrag(e) {
+  if (!cropDraw.active) return;
+  cropDraw.active = false;
+  const pos = getCanvasPos(e);
+  cropDraw.x1 = pos.x; cropDraw.y1 = pos.y;
+  updateCropRect();
+  const w = Math.abs(cropDraw.x1 - cropDraw.x0);
+  const h = Math.abs(cropDraw.y1 - cropDraw.y0);
+  if (w > 4 && h > 4) document.getElementById('cropConfirm').disabled = false;
+}
+cropCanvasEl.addEventListener('pointerup', endCropDrag);
+cropCanvasEl.addEventListener('pointercancel', endCropDrag);
+
+document.getElementById('cropConfirm').addEventListener('click', async () => {
+  const canvas = document.getElementById('cropCanvas');
+  const cw = canvas.width, ch = canvas.height;
+  const x = Math.min(cropDraw.x0, cropDraw.x1) / cw;
+  const y = Math.min(cropDraw.y0, cropDraw.y1) / ch;
+  const w = Math.abs(cropDraw.x1 - cropDraw.x0) / cw;
+  const h = Math.abs(cropDraw.y1 - cropDraw.y0) / ch;
+
+  const pageObj = state.pages[state.cropPageIndex];
+  pageObj.cropBox = { x, y, w, h };
+
+  document.getElementById('cropOverlay').style.display = 'none';
+
+  await renderThumb(pageObj);
+  renderGrid();
+  updateUI();
+});
+
+document.getElementById('cropCancel').addEventListener('click', () => {
+  document.getElementById('cropOverlay').style.display = 'none';
+});
+
+// ── Export ────────────────────────────────────────────────────────
+
+// Convert the crop the user drew (fractions of the page as DISPLAYED, top-left origin)
+// into a PDF user-space rectangle (bottom-left origin), accounting for the page's
+// /Rotate value and for MediaBox/CropBox that don't start at 0,0.
+function cropToPdfRect(pageObj) {
+  const [X0, Y0, X1, Y1] = pageObj.view;
+  const W = X1 - X0, H = Y1 - Y0;
+  const rot = pageObj.rotate || 0;
+  const dw = (rot === 90 || rot === 270) ? H : W;   // displayed width in points
+  const dh = (rot === 90 || rot === 270) ? W : H;   // displayed height in points
+  const cb = pageObj.cropBox;
+
+  // displayed point (u right, v down) -> unrotated page point (a right, b down from top)
+  const toPage = (u, v) => {
+    switch (rot) {
+      case 90:  return { a: v,     b: H - u };
+      case 180: return { a: W - u, b: H - v };
+      case 270: return { a: W - v, b: u };
+      default:  return { a: u,     b: v };
+    }
+  };
+  const p0 = toPage(cb.x * dw, cb.y * dh);
+  const p1 = toPage((cb.x + cb.w) * dw, (cb.y + cb.h) * dh);
+  const aMin = Math.min(p0.a, p1.a), aMax = Math.max(p0.a, p1.a);
+  const bMin = Math.min(p0.b, p1.b), bMax = Math.max(p0.b, p1.b);
+  return { x: X0 + aMin, y: Y1 - bMax, w: aMax - aMin, h: bMax - bMin };
+}
+
+async function exportPDF() {
+  const prog = document.getElementById('progressOverlay');
+  const progFill = document.getElementById('progressFill');
+  const progLabel = document.getElementById('progressLabel');
+  prog.style.display = 'flex';
+  try {
+    await exportPDFInner(prog, progFill, progLabel);
+  } catch (err) {
+    console.error(err);
+    alert('Export failed: ' + (err && err.message ? err.message : err));
+  } finally {
+    prog.style.display = 'none';
+  }
+}
+
+async function exportPDFInner(prog, progFill, progLabel) {
+  const out = await PDFLib.PDFDocument.create();
+
+  for (let i = 0; i < state.pages.length; i++) {
+    const pageObj = state.pages[i];
+    progLabel.textContent = `Exporting page ${i + 1} of ${state.pages.length}...`;
+    progFill.style.width = (i / state.pages.length * 100) + '%';
+
+    const srcDoc = state.pdfDocs[pageObj.pdfLibIdx];
+    const [copiedPage] = await out.copyPages(srcDoc, [pageObj.pageIndex]);
+
+    if (pageObj.cropBox) {
+      const { x, y, w, h } = cropToPdfRect(pageObj);
+      copiedPage.setCropBox(x, y, w, h);
+      copiedPage.setMediaBox(x, y, w, h);
+    }
+
+    out.addPage(copiedPage);
+    await new Promise(r => setTimeout(r, 0));
+  }
+
+  progFill.style.width = '100%';
+  progLabel.textContent = 'Saving...';
+  await new Promise(r => setTimeout(r, 50));
+
+  const bytes = await out.save();
+  const blob = new Blob([bytes], { type: 'application/pdf' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'edited.pdf';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// ── Init ──────────────────────────────────────────────────────────
+
+function init() {
+  const dz = document.getElementById('dropZone');
+  dz.addEventListener('click', () => document.getElementById('fileInput').click());
+  dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+  dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('dragover'); loadPDFs(e.dataTransfer.files); });
+  document.getElementById('fileInput').addEventListener('change', e => { loadPDFs(e.target.files); e.target.value = ''; });
+
+  document.getElementById('toolSelect').addEventListener('click', () => {
+    state.activeTool = 'select';
+    document.getElementById('toolSelect').classList.add('active');
+    document.getElementById('toolCrop').classList.remove('active');
+    updateUI();
+  });
+
+  document.getElementById('toolCrop').addEventListener('click', () => {
+    state.activeTool = 'crop';
+    document.getElementById('toolCrop').classList.add('active');
+    document.getElementById('toolSelect').classList.remove('active');
+    updateUI();
+  });
+
+  document.getElementById('selectAllBtn').addEventListener('click', () => {
+    state.pages.forEach((_, i) => state.selected.add(i));
+    renderGrid();
+    updateUI();
+  });
+
+  document.getElementById('deleteSelBtn').addEventListener('click', () => {
+    const indices = Array.from(state.selected).sort((a, b) => b - a);
+    indices.forEach(i => state.pages.splice(i, 1));
+    state.selected.clear();
+    renderGrid();
+    updateUI();
+  });
+
+  document.getElementById('exportBtn').addEventListener('click', exportPDF);
+}
+
+init();
+</script>
+
+<div id="importfooter"></div>
+</body>
+</html>
