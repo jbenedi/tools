@@ -381,10 +381,14 @@ function processUnix() {
   const raw = document.getElementById('unixInput').value.trim();
   if (!raw) { setResults('unixResults', []); return; }
 
-  let ts = parseInt(raw);
-  // Auto-detect milliseconds
-  if (raw.length === 13) ts = ts; // ms already
-  else ts = ts * 1000; // assume seconds
+  let ts = Number(raw);
+  // Auto-detect the unit by size: seconds, milliseconds, microseconds or nanoseconds
+  const mag = Math.abs(ts);
+  if (mag >= 1e17) ts = ts / 1e6;        // nanoseconds
+  else if (mag >= 1e14) ts = ts / 1e3;   // microseconds
+  else if (mag >= 1e11) ts = ts;         // milliseconds
+  else ts = ts * 1000;                   // seconds
+  ts = Math.trunc(ts);
 
   const d = new Date(ts);
   if (isNaN(d)) { setResults('unixResults', ['<div class="result-row"><span class="result-value" style="color:var(--accent)">Invalid timestamp</span></div>']); return; }
@@ -433,7 +437,7 @@ function processTz() {
   const utcMs = getUtcFromTz(dateVal, timeVal, fromTz);
   if (!utcMs) return;
 
-  // Build list — if user's tz is already in TARGET_TZS, just label it
+  // Build list - if user's tz is already in TARGET_TZS, just label it
   // If not, insert it after the closest zone west of it by UTC offset
   let tzList;
   if (TARGET_TZS.includes(fromTz)) {
@@ -472,22 +476,29 @@ function processTz() {
 }
 
 function getUtcFromTz(dateStr, timeStr, tz) {
-  // Trick: format a known UTC time in the target tz, then find the offset
+  // Convert a wall-clock time in `tz` to a UTC timestamp.
+  // The offset has to be looked up twice: the first lookup uses the wrong instant
+  // when the time falls near a daylight-saving change, the second corrects it.
   try {
-    const naive = new Date(`${dateStr}T${timeStr}:00Z`);
-    // Get what this UTC time looks like in the target tz
-    const parts = new Intl.DateTimeFormat('en-US', {
+    const wall = Date.parse(`${dateStr}T${timeStr}:00Z`);   // the clock reading, as if it were UTC
+    if (isNaN(wall)) return null;
+
+    const fmt = new Intl.DateTimeFormat('en-US', {
       timeZone: tz,
       year: 'numeric', month: '2-digit', day: '2-digit',
       hour: '2-digit', minute: '2-digit', second: '2-digit',
-      hour12: false,
-    }).formatToParts(naive);
+      hourCycle: 'h23',
+    });
+    const offsetAt = ms => {
+      const p = {};
+      fmt.formatToParts(new Date(ms)).forEach(({ type, value }) => { p[type] = value; });
+      const asUtc = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute, +p.second);
+      return asUtc - Math.floor(ms / 1000) * 1000;           // tz offset in ms at that instant
+    };
 
-    const p = {};
-    parts.forEach(({ type, value }) => { p[type] = value; });
-    const tzDate = new Date(`${p.year}-${p.month}-${p.day}T${p.hour === '24' ? '00' : p.hour}:${p.minute}:${p.second}Z`);
-    const offset = naive - tzDate;
-    return naive.getTime() + offset;
+    let guess = wall - offsetAt(wall);
+    guess = wall - offsetAt(guess);
+    return guess;
   } catch { return null; }
 }
 
