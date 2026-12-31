@@ -214,40 +214,32 @@
     text-decoration-color: rgba(255,120,120,0.5);
   }
 
-  /* Split diff */
+  /* Split diff: one grid row per line pair, so wrapped lines never push the two sides out of line */
   .split-wrap {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0;
-    height: 100%;
+    margin: -14px -16px;
+    padding: 14px 0;
   }
 
-  .split-col {
-    padding: 14px 16px;
-    overflow-y: auto;
+  .split-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .split-cell {
+    padding: 0 16px;
+    min-width: 0;
+    min-height: 1.7em;
     font-family: var(--font-mono);
     font-size: 13px;
     line-height: 1.7;
     white-space: pre-wrap;
     word-break: break-word;
-    min-height: 0;
   }
 
-  .split-col:first-child { border-right: 1px solid var(--border); }
-
-  .line-del {
-    background: var(--del-bg);
-    display: block;
-    margin: 0 -16px;
-    padding: 0 16px;
-  }
-
-  .line-add {
-    background: var(--add-bg);
-    display: block;
-    margin: 0 -16px;
-    padding: 0 16px;
-  }
+  .split-cell:first-child { border-right: 1px solid var(--border); }
+  .cell-del   { background: var(--del-bg); }
+  .cell-add   { background: var(--add-bg); }
+  .cell-empty { background: rgba(255,255,255,0.025); }
 
   .char-del { background: rgba(180,40,40,0.4); color: var(--del-text); border-radius: 2px; }
   .char-add { background: rgba(40,140,40,0.4); color: var(--add-text); border-radius: 2px; }
@@ -317,7 +309,7 @@
 <script>
 const state = { view: 'inline' };
 
-function escape(str) {
+function escapeHtml(str) {
   return str
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -361,7 +353,7 @@ function diff() {
 
   if (adds === 0 && dels === 0) {
     document.getElementById('resultBody').innerHTML =
-      '<span class="identical-state"><strong>✓ Identical</strong> — no differences found.</span>';
+      '<span class="identical-state"><strong>✓ Identical</strong> - no differences found.</span>';
     return;
   }
 
@@ -375,7 +367,7 @@ function diff() {
 function renderInline(diffs) {
   let html = '';
   diffs.forEach(([op, text]) => {
-    const escaped = escape(text);
+    const escaped = escapeHtml(text);
     if (op === 0) html += escaped;
     else if (op === 1) html += `<span class="diff-add">${escaped}</span>`;
     else if (op === -1) html += `<span class="diff-del">${escaped}</span>`;
@@ -384,43 +376,59 @@ function renderInline(diffs) {
 }
 
 function renderSplit(a, b, dmp) {
-  const linesA = a.split('\n');
-  const linesB = b.split('\n');
-  const lineCount = Math.max(linesA.length, linesB.length);
+  // Diff whole lines first, so one inserted or removed line doesn't shift every line after it
+  const A = a.endsWith('\n') ? a : a + '\n';
+  const B = b.endsWith('\n') ? b : b + '\n';
+  const lc = dmp.diff_linesToChars_(A, B);
+  const ld = dmp.diff_main(lc.chars1, lc.chars2, false);
+  dmp.diff_charsToLines_(ld, lc.lineArray);
 
-  let leftHtml = '';
-  let rightHtml = '';
+  const toLines = t => { const l = t.split('\n'); if (l[l.length - 1] === '') l.pop(); return l; };
+  const rows = [];   // { l, r, kind }  l/r are HTML for each side, or null for "no line here"
 
-  for (let i = 0; i < lineCount; i++) {
-    const la = linesA[i] ?? '';
-    const lb = linesB[i] ?? '';
-
-    if (la === lb) {
-      leftHtml  += escape(la) + '\n';
-      rightHtml += escape(lb) + '\n';
-    } else {
-      // Char-level diff within the line
-      const charDiffs = dmp.diff_main(la, lb);
-      dmp.diff_cleanupSemantic(charDiffs);
-
-      let leftLine = '', rightLine = '';
-      charDiffs.forEach(([op, text]) => {
-        const esc = escape(text);
-        if (op === 0) { leftLine += esc; rightLine += esc; }
-        else if (op === -1) leftLine += `<span class="char-del">${esc}</span>`;
-        else if (op === 1) rightLine += `<span class="char-add">${esc}</span>`;
-      });
-
-      leftHtml  += `<span class="line-del">${leftLine}</span>\n`;
-      rightHtml += `<span class="line-add">${rightLine}</span>\n`;
+  let i = 0;
+  while (i < ld.length) {
+    const [op, text] = ld[i];
+    if (op === 0) {
+      toLines(text).forEach(line => { const e = escapeHtml(line); rows.push({ l: e, r: e, kind: 'eq' }); });
+      i++;
+      continue;
+    }
+    // A run of removed/added lines: pair them up in order, extras get an empty slot on the other side
+    const del = [], add = [];
+    while (i < ld.length && ld[i][0] !== 0) {
+      (ld[i][0] === -1 ? del : add).push(...toLines(ld[i][1]));
+      i++;
+    }
+    const n = Math.max(del.length, add.length);
+    for (let k = 0; k < n; k++) {
+      const la = del[k], lb = add[k];
+      if (la !== undefined && lb !== undefined) {
+        // Edited line: highlight exactly which characters changed
+        const cd = dmp.diff_main(la, lb);
+        dmp.diff_cleanupSemantic(cd);
+        let L = '', R = '';
+        cd.forEach(([o, t]) => {
+          const e = escapeHtml(t);
+          if (o === 0) { L += e; R += e; }
+          else if (o === -1) L += `<span class="char-del">${e}</span>`;
+          else R += `<span class="char-add">${e}</span>`;
+        });
+        rows.push({ l: L, r: R, kind: 'mod' });
+      } else if (la !== undefined) {
+        rows.push({ l: escapeHtml(la), r: null, kind: 'del' });
+      } else {
+        rows.push({ l: null, r: escapeHtml(lb), kind: 'add' });
+      }
     }
   }
 
-  document.getElementById('resultBody').innerHTML =
-    `<div class="split-wrap">
-      <div class="split-col">${leftHtml}</div>
-      <div class="split-col">${rightHtml}</div>
-    </div>`;
+  const cell = (html, cls) => `<div class="split-cell${cls ? ' ' + cls : ''}${html === null ? ' cell-empty' : ''}">${html === null ? '' : html}</div>`;
+  const body = rows.map(r =>
+    `<div class="split-row">${cell(r.l, r.kind === 'mod' || r.kind === 'del' ? 'cell-del' : '')}${cell(r.r, r.kind === 'mod' || r.kind === 'add' ? 'cell-add' : '')}</div>`
+  ).join('');
+
+  document.getElementById('resultBody').innerHTML = `<div class="split-wrap">${body}</div>`;
 }
 
 function init() {
