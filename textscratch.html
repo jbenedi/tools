@@ -368,7 +368,13 @@ let useMono = false;
 
 function get() { return document.getElementById('mainText').value; }
 function set(v) {
-  document.getElementById('mainText').value = v;
+  const ta = document.getElementById('mainText');
+  // Go through the editing pipeline when possible so Ctrl+Z can undo a transform
+  ta.focus();
+  ta.select();
+  let ok = false;
+  try { ok = v === '' ? document.execCommand('delete') : document.execCommand('insertText', false, v); } catch (e) {}
+  if (!ok || ta.value !== v) ta.value = v;
   updateStats();
 }
 
@@ -382,7 +388,7 @@ function showToast(msg) {
 function updateStats() {
   const text = get();
   const words = text.trim() === '' ? 0 : text.trim().split(/\s+/).length;
-  const chars = text.length;
+  const chars = [...text].length;
   const lines = text === '' ? 0 : text.split('\n').length;
   document.getElementById('statWords').textContent = words + ' words';
   document.getElementById('statChars').textContent = chars + ' chars';
@@ -390,20 +396,14 @@ function updateStats() {
 }
 
 function toTitleCase(str) {
-  return str.replace(/\w\S*/g, w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
-}
-
-function toSentenceCase(str) {
-  return str.replace(/(^\s*\w|[.!?]\s*\w)/g, c => c.toUpperCase())
-            .replace(/([A-Z])/g, (m, p, offset, s) => offset > 0 && s[offset - 1] !== '.' && s[offset - 1] !== '!' && s[offset - 1] !== '?' && s[offset - 1] !== ' ' ? m.toLowerCase() : m);
+  return str.replace(/[\p{L}\p{N}][^\s]*/gu, w => { const c = [...w]; return c[0].toUpperCase() + c.slice(1).join('').toLowerCase(); });
 }
 
 function toSentenceCaseSimple(str) {
-  return str.split('\n').map(line => {
-    if (!line.trim()) return line;
-    return line.charAt(0).toUpperCase() + line.slice(1)
-      .split('. ').map((s, i) => i === 0 ? s : s.charAt(0).toUpperCase() + s.slice(1)).join('. ');
-  }).join('\n');
+  // Capitalise the first letter of each line and of each sentence (after . ! or ?)
+  return str.split('\n').map(line =>
+    line.replace(/(^\s*|[.!?]\s+)(\p{L})/gu, (m, pre, ch) => pre + ch.toUpperCase())
+  ).join('\n');
 }
 
 function toAlternate(str) {
@@ -414,9 +414,20 @@ function toAlternate(str) {
 function slugify(str) {
   return str.toLowerCase()
     .trim()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[^\w\s-]/g, '')
     .replace(/[\s_-]+/g, '-')
     .replace(/^-+|-+$/g, '');
+}
+
+function shuffleLines(t) {
+  // Fisher-Yates; sort(() => random - 0.5) is biased
+  const a = t.split('\n');
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a.join('\n');
 }
 
 const ACTIONS = {
@@ -429,13 +440,13 @@ const ACTIONS = {
   'sort-za':           t => t.split('\n').sort((a,b) => b.localeCompare(a)).join('\n'),
   'reverse-lines':     t => t.split('\n').reverse().join('\n'),
   'dedupe':            t => [...new Set(t.split('\n'))].join('\n'),
-  'shuffle':           t => t.split('\n').sort(() => Math.random() - 0.5).join('\n'),
+  'shuffle':           t => shuffleLines(t),
   'trim':              t => t.trim(),
   'trim-lines':        t => t.split('\n').map(l => l.trim()).join('\n'),
   'remove-blank':      t => t.split('\n').filter(l => l.trim().length > 0).join('\n'),
   'remove-extra-spaces': t => t.replace(/[ \t]+/g, ' '),
-  'strip-html':        t => t.replace(/<[^>]*>/g, ''),
-  'reverse':           t => t.split('').reverse().join(''),
+  'strip-html':        t => new DOMParser().parseFromString(t.replace(/<(br|\/p|\/div|\/li|\/h[1-6])\s*\/?>/gi, m => m + '\n'), 'text/html').body.textContent.replace(/\n{3,}/g, '\n\n'),
+  'reverse':           t => [...t].reverse().join(''),
   'slug':              t => slugify(t),
   'add-numbers':       t => t.split('\n').map((l, i) => `${i + 1}. ${l}`).join('\n'),
   'remove-numbers':    t => t.split('\n').map(l => l.replace(/^\d+[.)]\s*/, '')).join('\n'),
@@ -469,7 +480,9 @@ function init() {
   });
 
   document.getElementById('copyBtn').addEventListener('click', () => {
-    navigator.clipboard.writeText(get()).then(() => {
+    const ta = document.getElementById('mainText');
+    const write = navigator.clipboard ? navigator.clipboard.writeText(get()) : Promise.reject();
+    write.catch(() => { ta.select(); document.execCommand('copy'); }).then(() => {
       const btn = document.getElementById('copyBtn');
       btn.textContent = 'Copied!';
       btn.classList.add('copied');
