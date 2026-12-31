@@ -10,7 +10,7 @@
 <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
 <script>if (typeof pdfjsLib === 'undefined') window.pdfjsLib = window['pdfjs-dist/build/pdf'];</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js"></script>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap');
 
@@ -337,8 +337,8 @@
       <div>
         <div class="section-label">Info</div>
         <div class="info-block">
-          <div class="info-row"><span>Pages</span><span class="info-val" id="pdfPages">—</span></div>
-          <div class="info-row"><span>File</span><span class="info-val" id="pdfFile">—</span></div>
+          <div class="info-row"><span>Pages</span><span class="info-val" id="pdfPages">-</span></div>
+          <div class="info-row"><span>File</span><span class="info-val" id="pdfFile">-</span></div>
         </div>
         <button class="export-btn" id="pdfExportBtn" disabled>Download PNGs (.zip)</button>
       </div>
@@ -405,12 +405,23 @@ function switchMode(mode) {
   document.getElementById('previewWrap').innerHTML = '';
   document.getElementById('placeholder').style.display = 'flex';
   document.getElementById('progressWrap').style.display = 'none';
+
+  // Coming back to a mode that already has content: show it again instead of an empty preview
+  if (mode === 'png-to-pdf' && state.pngFiles.length) renderPNGPreview();
+  if (mode === 'pdf-to-png' && state.pdfDoc) renderPDFPreview();
 }
 
 // ── PDF -> PNG ────────────────────────────────────────────────────
 
 async function loadPDF(arrayBuffer, filename) {
-  state.pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+  try {
+    // isEvalSupported:false closes the font-eval hole in pdf.js 3.x (CVE-2024-4367)
+    state.pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer, isEvalSupported: false }).promise;
+  } catch (err) {
+    console.error(err);
+    alert("Couldn't open " + filename + '\n\nThe file may be corrupt or password-protected.');
+    return;
+  }
   state.pdfFilename = filename.replace(/\.pdf$/i, '');
   document.getElementById('pdfPages').textContent = state.pdfDoc.numPages;
   document.getElementById('pdfFile').textContent = filename.length > 18 ? filename.slice(0,16) + '...' : filename;
@@ -420,7 +431,6 @@ async function loadPDF(arrayBuffer, filename) {
 
 async function renderPDFPreview() {
   const wrap = document.getElementById('previewWrap');
-  wrap.innerHTML = '';
   document.getElementById('placeholder').style.display = 'none';
   wrap.style.display = 'flex';
 
@@ -441,8 +451,7 @@ async function renderPDFPreview() {
   const n = state.pdfDoc.numPages;
   label.textContent = n > 1 ? `Page 1 of ${n} - all ${n} pages will be exported` : '1 page';
 
-  wrap.appendChild(label);
-  wrap.appendChild(canvas);
+  wrap.replaceChildren(label, canvas);
 }
 
 async function exportPDFtoPNGs() {
@@ -450,9 +459,22 @@ async function exportPDFtoPNGs() {
   btn.disabled = true;
   btn.textContent = 'Processing...';
   const progressWrap = document.getElementById('progressWrap');
+  progressWrap.style.display = 'flex';
+  try {
+    await exportPDFtoPNGsInner();
+  } catch (err) {
+    console.error(err);
+    alert('Export failed: ' + (err && err.message ? err.message : err));
+  } finally {
+    progressWrap.style.display = 'none';
+    btn.disabled = false;
+    btn.textContent = 'Download PNGs (.zip)';
+  }
+}
+
+async function exportPDFtoPNGsInner() {
   const progressFill = document.getElementById('progressFill');
   const progressLabel = document.getElementById('progressLabel');
-  progressWrap.style.display = 'flex';
 
   const scale = state.dpi / PT_PER_INCH;
   const numPages = state.pdfDoc.numPages;
@@ -489,32 +511,36 @@ async function exportPDFtoPNGs() {
   a.href = url;
   a.download = state.pdfFilename + '-pages.zip';
   a.click();
-  URL.revokeObjectURL(url);
-
-  progressWrap.style.display = 'none';
-  btn.disabled = false;
-  btn.textContent = 'Download PNGs (.zip)';
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 // ── PNG -> PDF ────────────────────────────────────────────────────
 
-function addImages(files) {
-  Array.from(files).forEach(file => {
-    if (!file.type.startsWith('image/')) return;
+function loadImageFile(file) {
+  return new Promise(resolve => {
     const reader = new FileReader();
+    reader.onerror = () => resolve(null);
     reader.onload = e => {
       const img = new Image();
-      img.onload = () => {
-        state.pngFiles.push({ name: file.name, dataUrl: e.target.result, img });
-        renderFileList();
-        renderPNGPreview();
-        document.getElementById('pngExportBtn').disabled = false;
-        document.getElementById('pngCount').textContent = state.pngFiles.length;
-      };
+      img.onload = () => resolve({ name: file.name, dataUrl: e.target.result, img });
+      img.onerror = () => resolve(null);
       img.src = e.target.result;
     };
     reader.readAsDataURL(file);
   });
+}
+
+// Decode in parallel but add in the order the files were selected (Promise.all keeps order)
+async function addImages(files) {
+  const list = Array.from(files).filter(f => f.type.startsWith('image/'));
+  const loaded = await Promise.all(list.map(loadImageFile));
+  const bad = list.filter((_, i) => !loaded[i]).map(f => f.name);
+  loaded.forEach(item => { if (item) state.pngFiles.push(item); });
+  renderFileList();
+  renderPNGPreview();
+  document.getElementById('pngExportBtn').disabled = state.pngFiles.length === 0;
+  document.getElementById('pngCount').textContent = state.pngFiles.length;
+  if (bad.length) alert("Couldn't read: " + bad.join(', '));
 }
 
 function renderFileList() {
@@ -580,7 +606,18 @@ async function exportPNGtoPDF() {
   const btn = document.getElementById('pngExportBtn');
   btn.disabled = true;
   btn.textContent = 'Building PDF...';
+  try {
+    await exportPNGtoPDFInner();
+  } catch (err) {
+    console.error(err);
+    alert('Export failed: ' + (err && err.message ? err.message : err));
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Download PDF';
+  }
+}
 
+async function exportPNGtoPDFInner() {
   const { jsPDF } = window.jspdf;
   let pdf = null;
 
@@ -594,7 +631,7 @@ async function exportPNGtoPDF() {
 
     // Page width is standard letter width for that orientation
     const pageW = isLandscape ? LANDSCAPE_W : PORTRAIT_W;
-    // Page height scales proportionally to the image — not forced to letter height
+    // Page height scales proportionally to the image - not forced to letter height
     const imgAspect = img.naturalHeight / img.naturalWidth;
     const pageH = pageW * imgAspect;
     const orientation = isLandscape ? 'l' : 'p';
@@ -620,16 +657,24 @@ async function exportPNGtoPDF() {
   }
 
   pdf.save('converted.pdf');
-  btn.disabled = false;
-  btn.textContent = 'Download PDF';
 }
 
 // ── Universal file handler ────────────────────────────────────────
 
+const isPdfFile = f => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf');
+
+// Single-file entry point (paste). Drops/selections go through handleFiles so order is preserved.
 function handleFile(file) {
-  if (!file) return;
-  const isPDF = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
-  const isImage = file.type.startsWith('image/');
+  if (file) handleFiles([file]);
+}
+
+function handleFiles(fileList) {
+  const files = Array.from(fileList);
+  if (!files.length) return;
+  // The first file decides the mode; only files of that kind are used
+  const firstIsPDF = isPdfFile(files[0]);
+  const isPDF = firstIsPDF;
+  const isImage = !firstIsPDF && files[0].type.startsWith('image/');
 
   if (isPDF && state.mode !== 'pdf-to-png') {
     // Auto-switch to PDF mode
@@ -644,16 +689,13 @@ function handleFile(file) {
   }
 
   if (isPDF) {
+    const file = files[0];   // one PDF at a time
     const r = new FileReader();
     r.onload = ev => loadPDF(ev.target.result, file.name);
     r.readAsArrayBuffer(file);
   } else if (isImage) {
-    addImages([file]);
+    addImages(files);
   }
-}
-
-function handleFiles(files) {
-  Array.from(files).forEach(handleFile);
 }
 
 // ── Init ──────────────────────────────────────────────────────────
@@ -673,7 +715,7 @@ function init() {
   pdfDz.addEventListener('dragover', e => { e.preventDefault(); pdfDz.classList.add('dragover'); });
   pdfDz.addEventListener('dragleave', () => pdfDz.classList.remove('dragover'));
   pdfDz.addEventListener('drop', e => { e.preventDefault(); pdfDz.classList.remove('dragover'); handleFiles(e.dataTransfer.files); });
-  document.getElementById('pdfFileInput').addEventListener('change', e => handleFiles(e.target.files));
+  document.getElementById('pdfFileInput').addEventListener('change', e => { handleFiles(e.target.files); e.target.value = ''; });
 
   // DPI buttons
   document.querySelectorAll('.size-btn').forEach(btn => {
@@ -693,7 +735,7 @@ function init() {
   pngDz.addEventListener('dragover', e => { e.preventDefault(); pngDz.classList.add('dragover'); });
   pngDz.addEventListener('dragleave', () => pngDz.classList.remove('dragover'));
   pngDz.addEventListener('drop', e => { e.preventDefault(); pngDz.classList.remove('dragover'); handleFiles(e.dataTransfer.files); });
-  document.getElementById('pngFileInput').addEventListener('change', e => handleFiles(e.target.files));
+  document.getElementById('pngFileInput').addEventListener('change', e => { handleFiles(e.target.files); e.target.value = ''; });
 
   document.getElementById('pngExportBtn').addEventListener('click', exportPNGtoPDF);
 
