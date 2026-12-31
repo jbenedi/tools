@@ -264,8 +264,8 @@
     <div>
       <div class="section-label">Info</div>
       <div class="info-block">
-        <div class="info-row"><span>Dimensions</span><span class="info-val" id="infoDimensions">—</span></div>
-        <div class="info-row"><span>File size</span><span class="info-val" id="infoSize">—</span></div>
+        <div class="info-row"><span>Dimensions</span><span class="info-val" id="infoDimensions">-</span></div>
+        <div class="info-row"><span>File size</span><span class="info-val" id="infoSize">-</span></div>
       </div>
       <button class="export-btn" id="exportBtn" disabled>Download</button>
     </div>
@@ -334,6 +334,7 @@ function render() {
 function loadImage(src) {
   const img = new Image();
   img.onload = () => {
+    if (src.startsWith('blob:')) URL.revokeObjectURL(src);   // pixels are decoded; release the blob
     state.image = img;
     document.getElementById('placeholder').style.display = 'none';
     document.getElementById('canvasWrap').style.display = 'flex';
@@ -360,11 +361,16 @@ function downloadCurrent() {
     a.href = url;
     a.download = 'pasted-image.' + EXT[state.format];
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }, MIME[state.format], q);
 }
 
 function init() {
+  // Show Ctrl on Windows/Linux, Command on Mac/iOS
+  const plat = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
+  const modKey = document.querySelector('.kbd-wrap kbd');
+  if (modKey && !/mac|iphone|ipad|ipod/i.test(plat)) modKey.textContent = 'Ctrl';
+
   document.querySelectorAll('.format-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.format-btn').forEach(b => b.classList.remove('active'));
