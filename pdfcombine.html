@@ -329,7 +329,7 @@
     <div class="divider"></div>
 
     <div>
-      <div class="info-row"><span>Total pages</span><span class="info-val" id="totalPages">—</span></div>
+      <div class="info-row"><span>Total pages</span><span class="info-val" id="totalPages">-</span></div>
       <button class="export-btn" id="exportBtn" disabled>Download Combined PDF</button>
     </div>
 
@@ -355,8 +355,8 @@
     <div class="summary-wrap" id="summaryWrap" style="display:none;">
       <div class="summary-card" id="summaryCard">
         <div class="summary-title">Ready to combine</div>
-        <div class="summary-row"><span>Files</span><span class="summary-val" id="sumFiles">—</span></div>
-        <div class="summary-row"><span>Total pages</span><span class="summary-val" id="sumPages">—</span></div>
+        <div class="summary-row"><span>Files</span><span class="summary-val" id="sumFiles">-</span></div>
+        <div class="summary-row"><span>Total pages</span><span class="summary-val" id="sumPages">-</span></div>
         <div class="summary-files" id="sumFileList"></div>
       </div>
     </div>
@@ -372,22 +372,28 @@ let dragSrcIndex = null;
 
 // ── File loading ──────────────────────────────────────────────────
 
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+
+// Returns the page count, or null if pdf-lib can't read the file (corrupt or encrypted)
 async function getPageCount(arrayBuffer) {
   try {
-    const pdf = await PDFLib.PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
+    const pdf = await PDFLib.PDFDocument.load(arrayBuffer);   // throws on encrypted files
     return pdf.getPageCount();
-  } catch { return '?'; }
+  } catch { return null; }
 }
 
 async function addFiles(fileList) {
+  const failed = [];
   for (const file of Array.from(fileList)) {
     if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) continue;
     const buf = await file.arrayBuffer();
     const pageCount = await getPageCount(buf);
+    if (pageCount === null) { failed.push(file.name); continue; }
     state.files.push({ name: file.name, arrayBuffer: buf, pageCount });
   }
   renderFileList();
   updateSummary();
+  if (failed.length) alert("Couldn't add: " + failed.join(', ') + '\n\nThe file may be corrupt or password-protected.');
 }
 
 // ── Render ────────────────────────────────────────────────────────
@@ -407,7 +413,7 @@ function renderFileList() {
       <span class="drag-handle">⠿</span>
       <span class="file-num">${i + 1}</span>
       <span class="file-icon">📄</span>
-      <span class="file-name" title="${f.name}">${f.name}</span>
+      <span class="file-name" title="${esc(f.name)}">${esc(f.name)}</span>
       <span class="file-pages">${f.pageCount}p</span>
       <button class="file-remove" data-index="${i}">×</button>
     `;
@@ -444,7 +450,7 @@ function renderFileList() {
 function updateSummary() {
   const n = state.files.length;
   const totalPages = state.files.reduce((sum, f) => sum + (typeof f.pageCount === 'number' ? f.pageCount : 0), 0);
-  document.getElementById('totalPages').textContent = totalPages || '—';
+  document.getElementById('totalPages').textContent = totalPages || '-';
   document.getElementById('exportBtn').disabled = n < 2;
 
   const summaryWrap = document.getElementById('summaryWrap');
@@ -466,7 +472,7 @@ function updateSummary() {
   fileListEl.innerHTML = state.files.map((f, i) =>
     `<div class="summary-file-row">
       <div class="summary-file-dot"></div>
-      <span>${i + 1}. ${f.name} (${f.pageCount}p)</span>
+      <span>${i + 1}. ${esc(f.name)} (${f.pageCount}p)</span>
     </div>`
   ).join('');
 }
@@ -485,13 +491,26 @@ async function exportCombined() {
   const progressLabel = document.getElementById('progressLabel');
   progressWrap.style.display = 'flex';
 
+  try {
+    await exportCombinedInner(progressFill, progressLabel);
+  } catch (err) {
+    console.error(err);
+    alert('Combine failed: ' + (err && err.message ? err.message : err));
+  } finally {
+    progressWrap.style.display = 'none';
+    btn.disabled = state.files.length < 2;
+    btn.textContent = 'Download Combined PDF';
+  }
+}
+
+async function exportCombinedInner(progressFill, progressLabel) {
   const merged = await PDFLib.PDFDocument.create();
 
   for (let i = 0; i < state.files.length; i++) {
     progressLabel.textContent = `Adding ${state.files[i].name}...`;
     progressFill.style.width = (i / state.files.length * 100) + '%';
 
-    const donor = await PDFLib.PDFDocument.load(state.files[i].arrayBuffer, { ignoreEncryption: true });
+    const donor = await PDFLib.PDFDocument.load(state.files[i].arrayBuffer);
     const pages = await merged.copyPages(donor, donor.getPageIndices());
     pages.forEach(p => merged.addPage(p));
     await new Promise(r => setTimeout(r, 0));
@@ -508,11 +527,7 @@ async function exportCombined() {
   a.href = url;
   a.download = 'combined.pdf';
   a.click();
-  URL.revokeObjectURL(url);
-
-  progressWrap.style.display = 'none';
-  btn.disabled = false;
-  btn.textContent = 'Download Combined PDF';
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 // ── Init ──────────────────────────────────────────────────────────
