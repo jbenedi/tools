@@ -328,17 +328,17 @@
       <div class="color-values">
         <div class="value-row">
           <span class="value-label">HEX</span>
-          <span class="value-text" id="valHex">—</span>
+          <span class="value-text" id="valHex">-</span>
           <button class="copy-btn" data-field="hex">Copy</button>
         </div>
         <div class="value-row">
           <span class="value-label">RGB</span>
-          <span class="value-text" id="valRgb">—</span>
+          <span class="value-text" id="valRgb">-</span>
           <button class="copy-btn" data-field="rgb">Copy</button>
         </div>
         <div class="value-row">
           <span class="value-label">HSL</span>
-          <span class="value-text" id="valHsl">—</span>
+          <span class="value-text" id="valHsl">-</span>
           <button class="copy-btn" data-field="hsl">Copy</button>
         </div>
       </div>
@@ -566,7 +566,7 @@ function init() {
 
   const canvas = document.getElementById('mainCanvas');
 
-  // Mousemove — live preview + magnifier
+  // Mousemove - live preview + magnifier
   canvas.addEventListener('mousemove', e => {
     const rect = canvas.getBoundingClientRect();
     const x = e.clientX - rect.left;
@@ -578,7 +578,7 @@ function init() {
     }
   });
 
-  // Click — commit to history
+  // Click - commit to history
   canvas.addEventListener('click', e => {
     const rect = canvas.getBoundingClientRect();
     const x = e.clientX - rect.left;
