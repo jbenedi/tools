@@ -89,6 +89,23 @@
       min-height: 16px;
     }
 
+    .addr-row { display: flex; gap: 8px; }
+    .step-btn {
+      width: 52px;
+      flex-shrink: 0;
+      background: #1e1e1e;
+      border: 1px solid #2a2a2a;
+      border-radius: 6px;
+      color: #e0e0e0;
+      font-family: 'DM Mono', monospace;
+      font-size: 26px;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .step-btn:active { background: #a30b00; border-color: #a30b00; }
+    .switch-wrap { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+
     .binary-display {
       background: #1e1e1e;
       border: 1px solid #2a2a2a;
@@ -365,6 +382,71 @@
       border-color: #a30b00;
       color: #e06060;
     }
+
+    /* ---------- Phone / narrow screens ---------- */
+    @media (max-width: 800px) {
+      body { height: auto; min-height: 100vh; overflow: auto; padding-top: 90px; }
+      .workspace { display: block; height: auto; }
+
+      /* Sidebar becomes a compact top panel: just the address entry */
+      .sidebar {
+        width: 100%;
+        min-width: 0;
+        border-right: none;
+        border-bottom: 1px solid #2a2a2a;
+        padding: 16px 14px;
+        overflow: visible;
+        gap: 12px;
+      }
+      .sidebar .tool-title { display: none; }
+      .sidebar .info-box,
+      .sidebar .bit-labels,
+      .sidebar .binary-block { display: none; }   /* binary is already in the card */
+      input[type="number"] { font-size: 28px; text-align: center; padding: 12px; }
+      .step-btn { width: 64px; font-size: 32px; }
+      .error-msg { min-height: 0; }
+      .error-msg:empty { display: none; }
+
+      .canvas-area {
+        display: block;
+        padding: 14px 10px 110px;   /* room for the fixed footer */
+        overflow: visible;
+      }
+
+      .dip-card {
+        padding: 18px 10px 16px;
+        gap: 22px;
+        max-width: none;
+        border-radius: 10px;
+      }
+      .dip-card-title { font-size: 12px; text-align: center; }
+
+      .summary-row { gap: 14px; }
+      .summary-val { font-size: 24px; }
+      .divider { height: 32px; }
+
+      /* Switches span the full width and get big, thumb-sized targets */
+      .dip-block { width: 100%; padding: 26px 8px 12px; }
+      .switches-row { width: 100%; gap: 4px; }
+      .switch-wrap { flex: 1; min-width: 0; gap: 8px; }
+      .switch-num { font-size: 14px; color: #999; }
+      .switch-body { width: 100%; height: 120px; border-radius: 6px; }
+      .switch-paddle { left: 4px; right: 4px; border-radius: 4px; }
+      .switch-value { font-size: 12px; color: #888; }
+      .dip-block-label { font-size: 10px; text-align: center; }
+
+      /* Chips: 9 across, still readable */
+      .map-row { width: 100%; flex-wrap: nowrap; gap: 3px; justify-content: space-between; }
+      .map-chip { flex: 1; min-width: 0; }
+      .map-chip-top { font-size: 9px; }
+      .map-chip-val { min-width: 0; width: 100%; padding: 4px 0; font-size: 11px; }
+    }
+
+    /* Very small phones */
+    @media (max-width: 360px) {
+      .summary-val { font-size: 20px; }
+      .switch-body { height: 104px; }
+    }
   </style>
 </head>
 <body>
@@ -379,11 +461,15 @@
 
       <div class="input-group">
         <div class="section-label">DMX Address</div>
-        <input type="number" id="addressInput" min="1" max="512" value="1" placeholder="1-512">
+        <div class="addr-row">
+          <button type="button" class="step-btn" id="decBtn" aria-label="Previous address">-</button>
+          <input type="number" id="addressInput" min="1" max="512" value="1" placeholder="1-512" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done">
+          <button type="button" class="step-btn" id="incBtn" aria-label="Next address">+</button>
+        </div>
         <div class="error-msg" id="errorMsg"></div>
       </div>
 
-      <div>
+      <div class="binary-block">
         <div class="section-label" style="margin-bottom: 8px;">Binary</div>
         <div class="binary-display" id="binaryDisplay">-</div>
         <div class="bit-labels" id="bitLabels"></div>
@@ -544,6 +630,21 @@
       buildSwitches();
       updateDisplay();
     });
+
+    function stepAddress(d) {
+      let v = currentAddress + d;
+      if (v < 1) v = 512;
+      if (v > 512) v = 1;
+      currentAddress = v;
+      const inp = document.getElementById('addressInput');
+      inp.value = v;
+      inp.classList.remove('error');
+      document.getElementById('errorMsg').textContent = '';
+      buildSwitches();
+      updateDisplay();
+    }
+    document.getElementById('decBtn').addEventListener('click', () => stepAddress(-1));
+    document.getElementById('incBtn').addEventListener('click', () => stepAddress(1));
 
     // Init
     buildSwitches();
