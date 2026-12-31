@@ -428,7 +428,7 @@ const state = {
   }
 };
 
-const BASE_SIZE = 120; // export resolution base — 1:1=1200×1200, 16:9=1920×1080
+const BASE_SIZE = 120; // export resolution base - 1:1=1200×1200, 16:9=1920×1080
 
 function getRatioDims() {
   const [rw, rh] = state.ratio.split(':').map(Number);
@@ -605,7 +605,7 @@ function download(canvas) {
     a.href = url;
     a.download = `gradient-${state.type}-${state.ratio.replace(':','x')}.png`;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }, 'image/png');
 }
 
