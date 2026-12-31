@@ -280,9 +280,9 @@
     <div>
       <div class="section-label">Result</div>
       <div class="info-block" id="infoBlock">
-        <div class="info-row"><span>Original</span><span class="info-val" id="infoOriginal">—</span></div>
-        <div class="info-row"><span>Clipped</span><span class="info-val" id="infoClipped">—</span></div>
-        <div class="info-row"><span>Saved</span><span class="info-val saved" id="infoSaved">—</span></div>
+        <div class="info-row"><span>Original</span><span class="info-val" id="infoOriginal">-</span></div>
+        <div class="info-row"><span>Clipped</span><span class="info-val" id="infoClipped">-</span></div>
+        <div class="info-row"><span>Saved</span><span class="info-val saved" id="infoSaved">-</span></div>
       </div>
       <button class="export-btn" id="exportBtn" disabled>Download PNG</button>
     </div>
@@ -459,7 +459,7 @@ function init() {
       a.href = url;
       a.download = 'clipped.png';
       a.click();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
       if (!wasAfter) { state.view = 'before'; render(); }
     }, 'image/png');
   });
