@@ -358,9 +358,38 @@ const state = {
   showLabel: true,
 };
 
+const FORMAT_HINTS = {
+  CODE128:    'Code 128 accepts any ASCII text.',
+  CODE39:     'Code 39 accepts A-Z, 0-9 and - . $ / + % and space.',
+  EAN13:      'EAN-13 needs 12 digits (the 13th check digit is added) or all 13 with a correct check digit.',
+  EAN8:       'EAN-8 needs 7 digits (the 8th check digit is added) or all 8 with a correct check digit.',
+  UPC:        'UPC-A needs 11 digits (the 12th check digit is added) or all 12 with a correct check digit.',
+  ITF14:      'ITF-14 needs 13 digits (the 14th check digit is added) or all 14 with a correct check digit.',
+  MSI:        'MSI accepts digits only.',
+  pharmacode: 'Pharmacode needs a whole number from 3 to 131070.',
+};
+
+// Hide the old barcode so the preview never shows a code that doesn't match the current input
+function showNoBarcode(message) {
+  const errorMsg = document.getElementById('errorMsg');
+  document.getElementById('barcodeWrap').style.display = 'none';
+  document.getElementById('placeholder').style.display = 'flex';
+  document.getElementById('exportBtn').disabled = true;
+  if (message) {
+    errorMsg.textContent = message;
+    errorMsg.style.display = 'block';
+    document.getElementById('valueInput').classList.add('error');
+  } else {
+    errorMsg.style.display = 'none';
+    document.getElementById('valueInput').classList.remove('error');
+  }
+}
+
 function render() {
   const canvas = document.getElementById('barcodeCanvas');
   const errorMsg = document.getElementById('errorMsg');
+
+  if (!state.value) { showNoBarcode(''); return; }
 
   try {
     JsBarcode(canvas, state.value, {
@@ -382,10 +411,7 @@ function render() {
     document.getElementById('valueInput').classList.remove('error');
 
   } catch (e) {
-    errorMsg.textContent = 'Invalid value for ' + state.format + ' format';
-    errorMsg.style.display = 'block';
-    document.getElementById('valueInput').classList.add('error');
-    document.getElementById('exportBtn').disabled = true;
+    showNoBarcode('Invalid value for ' + state.format + '. ' + (FORMAT_HINTS[state.format] || ''));
   }
 }
 
@@ -395,7 +421,7 @@ function init() {
 
   document.getElementById('valueInput').addEventListener('input', e => {
     state.value = e.target.value;
-    if (state.value) render();
+    render();
   });
 
   document.querySelectorAll('.format-btn').forEach(btn => {
@@ -434,9 +460,11 @@ function init() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `barcode-${state.format}-${state.value}.png`;
+      // Keep the file name safe on every OS: letters/digits only, and not absurdly long
+      const safeValue = state.value.replace(/[^A-Za-z0-9._-]+/g, '_').slice(0, 40) || 'barcode';
+      a.download = `barcode-${state.format}-${safeValue}.png`;
       a.click();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     }, 'image/png');
   });
 }
