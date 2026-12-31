@@ -574,7 +574,7 @@ function exportCrop() {
     a.href = url;
     a.download = 'crop-' + state.ratioLabel.replace(':', 'x') + '.png';
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }, 'image/png');
 }
 
