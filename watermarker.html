@@ -495,7 +495,7 @@ function loadWmFile(file) {
     img.onload = () => {
       state.wmImage = img;
       const dz = document.getElementById('wmDropZone');
-      dz.querySelector('p').innerHTML = '<strong>' + file.name + '</strong>';
+      dz.querySelector('p').innerHTML = '<strong>' + file.name.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])) + '</strong>';
       dz.classList.add('has-file');
       render();
     };
@@ -557,7 +557,7 @@ function exportImage() {
     a.href = url;
     a.download = 'watermarked.png';
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }, 'image/png');
 }
 
