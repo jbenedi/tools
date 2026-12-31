@@ -7,7 +7,7 @@
 <script src="https://jbenedict.com/assets/js/jquery.js"></script>
 <script src="https://jbenedict.com/assets/js/main.js" type="text/javascript" defer></script>
 <link rel="stylesheet" media="screen" href="https://jbenedict.com/assets/css/main.css">
-<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/dist/qrcode.js"></script>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap');
 
@@ -242,7 +242,8 @@
 
   .qr-card {
     border-radius: 12px;
-    padding: 24px;
+    overflow: hidden;
+    padding: 0;
     box-shadow: 0 8px 40px rgba(0,0,0,0.6);
     display: flex;
     align-items: center;
@@ -252,9 +253,16 @@
 
   #qrContainer canvas {
     display: block;
-    border-radius: 4px;
     max-width: calc(100vw - 280px - 128px);
     max-height: calc(100vh - 115px - 53px - 70px - 160px);
+  }
+
+  .error-msg {
+    display: none;
+    margin-top: 8px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: #ff6666;
   }
 
   .canvas-meta {
@@ -281,6 +289,7 @@
     <div>
       <div class="section-label">Content</div>
       <textarea id="valueInput" placeholder="https://example.com">https://example.com</textarea>
+      <div class="error-msg" id="errorMsg"></div>
     </div>
 
     <div class="divider"></div>
@@ -365,28 +374,63 @@ const state = {
   bg: '#ffffff',
 };
 
-let qrInstance = null;
+// UTF-8 for text (accents, CJK, emoji); the library default is Latin-1
+qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
+
+const QUIET_ZONE = 4;   // modules of empty border around the code; the QR spec asks for 4
+
+function showEmpty() {
+  document.getElementById('qrWrap').style.display = 'none';
+  document.getElementById('placeholder').style.display = 'flex';
+  document.getElementById('exportBtn').disabled = true;
+}
 
 function render() {
-  if (!state.value.trim()) return;
+  const errorEl = document.getElementById('errorMsg');
+  errorEl.style.display = 'none';
 
-  const container = document.getElementById('qrContainer');
-  container.innerHTML = '';
+  if (!state.value.trim()) { showEmpty(); return; }
 
-  qrInstance = new QRCode(container, {
-    text: state.value,
-    width: state.size,
-    height: state.size,
-    colorDark: state.fg,
-    colorLight: state.bg,
-    correctLevel: QRCode.CorrectLevel[state.ec],
-  });
+  let qr;
+  try {
+    qr = qrcode(0, state.ec);              // 0 = pick the smallest QR version that fits
+    qr.addData(state.value);
+    qr.make();
+  } catch (e) {
+    showEmpty();
+    errorEl.textContent = state.ec === 'L'
+      ? 'Too much data to fit in a QR code. Shorten the text.'
+      : 'Too much data for error correction level ' + state.ec + '. Shorten the text or pick a lower level.';
+    errorEl.style.display = 'block';
+    return;
+  }
+
+  const size = state.size;
+  const n = qr.getModuleCount();
+  const total = n + QUIET_ZONE * 2;
+  const canvas = getCanvas();
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = state.bg;
+  ctx.fillRect(0, 0, size, size);
+  ctx.fillStyle = state.fg;
+  // Round module edges to whole pixels so every module is crisp and neighbours never leave seams
+  const edge = i => Math.round(i * size / total);
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      if (!qr.isDark(r, c)) continue;
+      const x0 = edge(c + QUIET_ZONE), x1 = edge(c + QUIET_ZONE + 1);
+      const y0 = edge(r + QUIET_ZONE), y1 = edge(r + QUIET_ZONE + 1);
+      ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+    }
+  }
 
   document.getElementById('placeholder').style.display = 'none';
   document.getElementById('qrWrap').style.display = 'flex';
   document.getElementById('qrCard').style.background = state.bg;
   document.getElementById('exportBtn').disabled = false;
-  document.getElementById('canvasMeta').textContent = state.size + ' × ' + state.size + 'px';
+  document.getElementById('canvasMeta').textContent = size + ' × ' + size + 'px';
 }
 
 function setFg(hex) {
@@ -405,7 +449,9 @@ function setBg(hex) {
 }
 
 function getCanvas() {
-  return document.querySelector('#qrContainer canvas');
+  let c = document.querySelector('#qrContainer canvas');
+  if (!c) { c = document.createElement('canvas'); document.getElementById('qrContainer').appendChild(c); }
+  return c;
 }
 
 function init() {
@@ -455,7 +501,7 @@ function init() {
       a.href = url;
       a.download = 'qr-code.png';
       a.click();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     }, 'image/png');
   });
 
