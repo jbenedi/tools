@@ -299,14 +299,37 @@ const STOP_WORDS = new Set([
   'also','just','over','such','after','before','between',
 ]);
 
+// Intl.Segmenter understands emoji, accents and sentence boundaries; fall back to simple rules if missing
+const HAS_SEGMENTER = typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function';
+const graphemeSeg = HAS_SEGMENTER ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+const sentenceSeg = HAS_SEGMENTER ? new Intl.Segmenter(undefined, { granularity: 'sentence' }) : null;
+
+function countChars(str) {
+  if (!str) return 0;
+  if (!graphemeSeg) return Array.from(str).length;
+  let n = 0;
+  for (const _ of graphemeSeg.segment(str)) n++;
+  return n;
+}
+
+function countSentences(text) {
+  if (text.trim() === '') return 0;
+  if (sentenceSeg) {
+    let n = 0;
+    for (const { segment } of sentenceSeg.segment(text)) if (segment.trim()) n++;
+    return n;
+  }
+  // Fallback: split after . ! ? when followed by whitespace (so 3.14 stays in one piece)
+  return text.trim().split(/(?<=[.!?]["')\]]*)\s+(?=\S)/).length;
+}
+
 function count() {
   const text = document.getElementById('textInput').value;
 
   const words = text.trim() === '' ? 0 : text.trim().split(/\s+/).length;
-  const chars = text.length;
-  const charsNoSpace = text.replace(/\s/g, '').length;
-  const sentences = text.trim() === '' ? 0 :
-    (text.match(/[^.!?]*[.!?]+/g) || []).length;
+  const chars = countChars(text);
+  const charsNoSpace = countChars(text.replace(/\s/g, ''));
+  const sentences = countSentences(text);
   const paragraphs = text.trim() === '' ? 0 :
     text.trim().split('\n').filter(p => p.trim().length > 0).length;
 
@@ -343,7 +366,9 @@ function count() {
   }
 
   const freq = {};
-  text.toLowerCase().match(/\b[a-z']+\b/g)?.forEach(w => {
+  // Letters from any language (accents, Cyrillic, etc.), with inner apostrophes kept: don't, l'été
+  text.toLowerCase().match(/[\p{L}\p{M}]+(?:['\u2019][\p{L}\p{M}]+)*/gu)?.forEach(w => {
+    w = w.replace(/\u2019/g, "'");
     if (!STOP_WORDS.has(w) && w.length > 2) {
       freq[w] = (freq[w] || 0) + 1;
     }
@@ -359,7 +384,7 @@ function count() {
   const maxCount = sorted[0][1];
   wordList.innerHTML = sorted.map(([word, cnt]) => `
     <div class="keyword-row">
-      <span class="keyword-word">${word}</span>
+      <span class="keyword-word">${word.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}</span>
       <div class="keyword-bar-wrap">
         <div class="keyword-bar" style="width:${Math.round(cnt/maxCount*100)}%"></div>
       </div>
