@@ -404,7 +404,7 @@ function renderAtSize(img, size) {
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
 
-  // Cover crop — scale to fill, centered
+  // Cover crop - scale to fill, centered
   const scale = Math.max(size / img.naturalWidth, size / img.naturalHeight);
   const sw = size / scale;
   const sh = size / scale;
@@ -475,7 +475,7 @@ function updatePreview() {
   const ctx = previewCanvas.getContext('2d');
   ctx.drawImage(rendered, 0, 0);
 
-  // Scale up for display — small sizes get bigger
+  // Scale up for display - small sizes get bigger
   const displaySize = s.px < 64 ? Math.min(256, s.px * Math.floor(256 / s.px)) : Math.min(s.px, 256);
   previewCanvas.style.width = displaySize + 'px';
   previewCanvas.style.height = displaySize + 'px';
@@ -589,7 +589,7 @@ function init() {
       a.href = url;
       a.download = `favicon-${s.px}x${s.px}.png`;
       a.click();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     }, 'image/png');
   });
 }
