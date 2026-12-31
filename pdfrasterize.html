@@ -9,12 +9,12 @@
 <link rel="stylesheet" media="screen" href="https://jbenedict.com/assets/css/main.css">
 <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
 <script>
-  // Normalize the global — different builds expose different names
+  // Normalize the global - different builds expose different names
   if (typeof pdfjsLib === 'undefined') {
     window.pdfjsLib = window['pdfjs-dist/build/pdf'] || pdfjsLib;
   }
 </script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js"></script>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap');
 
@@ -274,8 +274,8 @@
     <div>
       <div class="section-label">Info</div>
       <div class="info-block">
-        <div class="info-row"><span>Pages</span><span class="info-val" id="infoPages">—</span></div>
-        <div class="info-row"><span>File</span><span class="info-val" id="infoFile">—</span></div>
+        <div class="info-row"><span>Pages</span><span class="info-val" id="infoPages">-</span></div>
+        <div class="info-row"><span>File</span><span class="info-val" id="infoFile">-</span></div>
       </div>
       <button class="export-btn" id="exportBtn" disabled>Download Flattened PDF</button>
     </div>
@@ -321,7 +321,14 @@ function getScale() {
 }
 
 async function loadPDF(arrayBuffer) {
-  state.pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+  try {
+    // isEvalSupported:false closes the font-eval hole in pdf.js 3.x (CVE-2024-4367)
+    state.pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer, isEvalSupported: false }).promise;
+  } catch (err) {
+    console.error(err);
+    alert("Couldn't open that PDF.\n\nThe file may be corrupt or password-protected.");
+    return;
+  }
   document.getElementById('infoPages').textContent = state.pdfDoc.numPages;
   document.getElementById('exportBtn').disabled = false;
   await renderPreviews();
@@ -329,7 +336,6 @@ async function loadPDF(arrayBuffer) {
 
 async function renderPreviews() {
   const wrap = document.getElementById('pagesWrap');
-  wrap.innerHTML = '';
   document.getElementById('placeholder').style.display = 'none';
   document.getElementById('pagesWrap').style.display = 'flex';
 
@@ -353,8 +359,7 @@ async function renderPreviews() {
   label.className = 'page-label';
   label.textContent = numPages > 1 ? `Page 1 of ${numPages} - ${numPages} pages total` : '1 page';
 
-  wrap.appendChild(label);
-  wrap.appendChild(canvas);
+  wrap.replaceChildren(label, canvas);
 }
 
 async function exportPDF() {
@@ -363,11 +368,23 @@ async function exportPDF() {
   const btn = document.getElementById('exportBtn');
   btn.disabled = true;
   btn.textContent = 'Processing…';
-
   const progressWrap = document.getElementById('progressWrap');
+  progressWrap.style.display = 'flex';
+  try {
+    await exportPDFInner();
+  } catch (err) {
+    console.error(err);
+    alert('Export failed: ' + (err && err.message ? err.message : err));
+  } finally {
+    progressWrap.style.display = 'none';
+    btn.disabled = false;
+    btn.textContent = 'Download Flattened PDF';
+  }
+}
+
+async function exportPDFInner() {
   const progressFill = document.getElementById('progressFill');
   const progressLabel = document.getElementById('progressLabel');
-  progressWrap.style.display = 'flex';
 
   const { jsPDF } = window.jspdf;
   const numPages = state.pdfDoc.numPages;
@@ -391,8 +408,8 @@ async function exportPDF() {
     await page.render({ canvasContext: ctx, viewport }).promise;
 
     // Page size in points (PDF units)
-    const wPt = viewport.width / scale * (PT_PER_INCH / PT_PER_INCH);
-    const hPt = viewport.height / scale * (PT_PER_INCH / PT_PER_INCH);
+    const wPt = viewport.width / scale;
+    const hPt = viewport.height / scale;
     const orientation = wPt > hPt ? 'l' : 'p';
 
     if (!pdf) {
@@ -419,10 +436,6 @@ async function exportPDF() {
   await new Promise(r => setTimeout(r, 50));
 
   pdf.save(state.filename + '-rasterized.pdf');
-
-  progressWrap.style.display = 'none';
-  btn.disabled = false;
-  btn.textContent = 'Download Flattened PDF';
 }
 
 function init() {
@@ -437,6 +450,7 @@ function init() {
   });
   document.getElementById('fileInput').addEventListener('change', e => {
     if (e.target.files[0]) loadFile(e.target.files[0]);
+    e.target.value = '';
   });
 
   document.querySelectorAll('.size-btn').forEach(btn => {
