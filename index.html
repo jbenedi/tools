@@ -70,8 +70,7 @@
     gap: 48px;
   }
 
-  .category-section {}
-
+  
   .category-title {
     font-size: 10px;
     font-weight: 500;
@@ -102,6 +101,7 @@
     cursor: pointer;
     text-align: center;
     align-items: center;
+    justify-content: center;
   }
 
   .tool-card:hover {
@@ -133,6 +133,55 @@
     text-align: center;
   }
 
+  .toolbar {
+    padding: 20px 48px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .search {
+    width: 100%;
+    max-width: 480px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    padding: 11px 14px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .search:focus { border-color: var(--accent); }
+  .search::placeholder { color: var(--text3); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    font-size: 12px;
+    color: var(--text2);
+    text-decoration: none;
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    transition: color 0.15s, border-color 0.15s;
+  }
+  .chip:hover { color: var(--text); border-color: var(--accent); }
+  .category-section { scroll-margin-top: 130px; }
+  .category-count { color: var(--text3); margin-left: 6px; }
+  .no-results { display: none; color: var(--text3); font-size: 13px; padding: 8px 0; }
+  .no-results.show { display: block; }
+  .tool-card { gap: 5px; }
+
+  @media (max-width: 700px) {
+    .page-header { padding: 28px 18px 22px; }
+    .toolbar { padding: 16px 18px 0; }
+    .content { padding: 28px 18px; gap: 32px; }
+    .tools-grid { grid-template-columns: 1fr; }
+    .tool-card { padding: 16px; }
+    .tool-name { font-size: 15px; }
+    .tool-desc { font-size: 12px; }
+  }
+
   .footer { position: fixed; bottom: 0; left: 0; }
 </style>
 </head>
@@ -142,252 +191,226 @@
 
 <div class="page-header">
   <h1>Tools</h1>
-  <p>A collection of web tools for artists and developers</p>
+  <p>30 web tools for artists and developers</p>
+</div>
+
+<div class="toolbar">
+  <input class="search" id="search" type="search" placeholder="Search tools (try pdf, qr, color, dmx...)" autocomplete="off" aria-label="Search tools">
+  <nav class="chips" aria-label="Categories"><a class="chip" href="#image">Image Editing</a><a class="chip" href="#social">Social Media</a><a class="chip" href="#convert">Convert &amp; Export</a><a class="chip" href="#pdf">PDF</a><a class="chip" href="#color">Color</a><a class="chip" href="#text">Text</a><a class="chip" href="#dev">Developer</a><a class="chip" href="#fun">Theatre &amp; Fun</a></nav>
 </div>
 
 <div class="content" id="content">
 
-  <div class="category-section" data-category="image">
-    <div class="category-title">Image</div>
+  <section class="category-section" id="image">
+    <div class="category-title">Image Editing</div>
     <div class="tools-grid">
       <a class="tool-card" href="https://jbenedict.com/tools/mattegen">
-        <div class="tool-card-header">
-          <span class="tool-name">Matte Generator</span>
-          
-        </div>
+        <span class="tool-name">Matte Generator</span>
         <span class="tool-desc">Place non-square images onto a matted canvas with a custom background</span>
       </a>
-      <a class="tool-card" href="https://jbenedict.com/tools/seamlessscroll">
-        <div class="tool-card-header">
-          <span class="tool-name">Seamless Scroll Generator</span>
-          
-        </div>
-        <span class="tool-desc">Split a wide image into slices for Instagram carousel scrolls</span>
-      </a>
-      <a class="tool-card" href="https://jbenedict.com/tools/socialcropper">
-        <div class="tool-card-header">
-          <span class="tool-name">Social Media Cropper</span>
-          
-        </div>
-        <span class="tool-desc">Crop images to preset aspect ratios for Instagram, Bluesky, and Threads</span>
-      </a>
-      <a class="tool-card" href="https://jbenedict.com/tools/watermarker">
-        <div class="tool-card-header">
-          <span class="tool-name">Watermarker</span>
-          
-        </div>
-        <span class="tool-desc">Overlay an image watermark onto photos with adjustable opacity and position</span>
-      </a>
       <a class="tool-card" href="https://jbenedict.com/tools/circlecrop">
-        <div class="tool-card-header">
-          <span class="tool-name">Circle Cropper</span>
-          
-        </div>
+        <span class="tool-name">Circle Cropper</span>
         <span class="tool-desc">Crop images to a circle with a transparent background for profile pictures</span>
       </a>
-    </div>
-  </div>
-
-  <div class="category-section" data-category="color">
-    <div class="category-title">Color</div>
-    <div class="tools-grid">
-      <a class="tool-card" href="https://jbenedict.com/tools/colorformats">
-        <div class="tool-card-header">
-          <span class="tool-name">Color Format Converter</span>
-          
-        </div>
-        <span class="tool-desc">Convert between HEX, RGB, HSL, and CMYK color formats</span>
-      </a>
-      <a class="tool-card" href="https://jbenedict.com/tools/gradientgen">
-        <div class="tool-card-header">
-          <span class="tool-name">Gradient Generator</span>
-          
-        </div>
-        <span class="tool-desc">Create and export linear, radial, and corner CSS gradients</span>
-      </a>
-      <a class="tool-card" href="https://jbenedict.com/tools/harmonygen">
-        <div class="tool-card-header">
-          <span class="tool-name">Harmony Generator</span>
-          
-        </div>
-        <span class="tool-desc">Generate complementary, triadic, analogous, and other color harmonies</span>
-      </a>
-      <a class="tool-card" href="https://jbenedict.com/tools/paletteextract">
-        <div class="tool-card-header">
-          <span class="tool-name">Palette Extractor</span>
-          
-        </div>
-        <span class="tool-desc">Extract a dominant color palette from any uploaded image</span>
-      </a>
-      <a class="tool-card" href="https://jbenedict.com/tools/palettegen">
-        <div class="tool-card-header">
-          <span class="tool-name">Palette Generator</span>
-          
-        </div>
-        <span class="tool-desc">Build and export a color palette from your own hand-picked colors</span>
-      </a>
-      <a class="tool-card" href="https://jbenedict.com/tools/colorpicker">
-        <div class="tool-card-header">
-          <span class="tool-name">Pixel Picker</span>
-          
-        </div>
-        <span class="tool-desc">Upload an image and sample the color of any pixel with HEX, RGB, and HSL readout</span>
-      </a>
-    </div>
-  </div>
-
-  <div class="category-section" data-category="creative">
-    <div class="category-title">Creative</div>
-    <div class="tools-grid">
-      <a class="tool-card" href="https://jbenedict.com/tools/artenhance">
-        <div class="tool-card-header">
-          <span class="tool-name">Artwork Enhancer</span>
-          
-        </div>
-        <span class="tool-desc">Add color noise or film grain overlays to give artwork a textured, organic feel</span>
-      </a>
-      <a class="tool-card" href="https://jbenedict.com/tools/favicongen">
-        <div class="tool-card-header">
-          <span class="tool-name">Favicon Generator</span>
-          
-        </div>
-        <span class="tool-desc">Resize and export favicon PNGs at common sizes with browser and home screen previews</span>
-      </a>
       <a class="tool-card" href="https://jbenedict.com/tools/imageclip">
-        <div class="tool-card-header">
-          <span class="tool-name">Image Clipper</span>
-          
-        </div>
+        <span class="tool-name">Image Clipper</span>
         <span class="tool-desc">Trim transparent edges from PNGs down to the tightest bounding box</span>
       </a>
-      <a class="tool-card" href="https://jbenedict.com/tools/imageconvert">
-        <div class="tool-card-header">
-          <span class="tool-name">Image Converter</span>
-          
-        </div>
-        <span class="tool-desc">Convert and resize images between PNG, JPG, and WebP formats</span>
+      <a class="tool-card" href="https://jbenedict.com/tools/watermarker">
+        <span class="tool-name">Watermarker</span>
+        <span class="tool-desc">Overlay an image watermark onto photos with adjustable opacity and position</span>
       </a>
-      <a class="tool-card" href="https://jbenedict.com/tools/pastedownload">
-        <div class="tool-card-header">
-          <span class="tool-name">Paste Image to Download</span>
-          
-        </div>
-        <span class="tool-desc">Paste any image from your clipboard and instantly save it as a file</span>
+      <a class="tool-card" href="https://jbenedict.com/tools/artenhance">
+        <span class="tool-name">Artwork Enhancer</span>
+        <span class="tool-desc">Add color noise or film grain overlays to give artwork a textured, organic feel</span>
       </a>
-      <a class="tool-card" href="https://jbenedict.com/tools/svgtopng">
-        <div class="tool-card-header">
-          <span class="tool-name">SVG to PNG</span>
-          
-        </div>
-        <span class="tool-desc">Convert SVG files to high quality PNGs at 1×, 2×, or 4× scale</span>
+    </div>
+  </section>
+
+  <section class="category-section" id="social">
+    <div class="category-title">Social Media</div>
+    <div class="tools-grid">
+      <a class="tool-card" href="https://jbenedict.com/tools/socialcropper">
+        <span class="tool-name">Social Media Cropper</span>
+        <span class="tool-desc">Crop images to preset aspect ratios for Instagram, Bluesky, and Threads</span>
+      </a>
+      <a class="tool-card" href="https://jbenedict.com/tools/seamlessscroll">
+        <span class="tool-name">Seamless Scroll Generator</span>
+        <span class="tool-desc">Split a wide image into slices for Instagram carousel scrolls</span>
       </a>
       <a class="tool-card" href="https://jbenedict.com/tools/playlistcover">
-        <div class="tool-card-header">
-          <span class="tool-name">Playlist Cover Maker</span>
-          
-        </div>
+        <span class="tool-name">Playlist Cover Maker</span>
         <span class="tool-desc">Create Spotify playlist covers with custom text overlays and auto color suggestions</span>
       </a>
     </div>
-  </div>
+  </section>
 
-  <div class="category-section" data-category="text">
+  <section class="category-section" id="convert">
+    <div class="category-title">Convert &amp; Export</div>
+    <div class="tools-grid">
+      <a class="tool-card" href="https://jbenedict.com/tools/imageconvert">
+        <span class="tool-name">Image Converter</span>
+        <span class="tool-desc">Convert and resize images between PNG, JPG, and WebP formats</span>
+      </a>
+      <a class="tool-card" href="https://jbenedict.com/tools/svgtopng">
+        <span class="tool-name">SVG to PNG</span>
+        <span class="tool-desc">Convert SVG files to high quality PNGs at 1×, 2×, or 4× scale</span>
+      </a>
+      <a class="tool-card" href="https://jbenedict.com/tools/pastedownload">
+        <span class="tool-name">Paste Image to Download</span>
+        <span class="tool-desc">Paste any image from your clipboard and instantly save it as a file</span>
+      </a>
+      <a class="tool-card" href="https://jbenedict.com/tools/favicongen">
+        <span class="tool-name">Favicon Generator</span>
+        <span class="tool-desc">Resize and export favicon PNGs at common sizes with browser and home screen previews</span>
+      </a>
+      <a class="tool-card" href="https://jbenedict.com/tools/pdfpng">
+        <span class="tool-name">PDF / PNG Converter</span>
+        <span class="tool-desc">Convert PDFs to PNG images or combine PNG images into a PDF</span>
+      </a>
+    </div>
+  </section>
+
+  <section class="category-section" id="pdf">
+    <div class="category-title">PDF</div>
+    <div class="tools-grid">
+      <a class="tool-card" href="https://jbenedict.com/tools/pdfcombine">
+        <span class="tool-name">PDF Combiner</span>
+        <span class="tool-desc">Merge multiple PDFs into one - drag to reorder before combining</span>
+      </a>
+      <a class="tool-card" href="https://jbenedict.com/tools/pdfrasterize">
+        <span class="tool-name">PDF Rasterizer</span>
+        <span class="tool-desc">Flatten PDFs to image-based, uneditable files - strips fonts, text layers, and metadata</span>
+      </a>
+    </div>
+  </section>
+
+  <section class="category-section" id="color">
+    <div class="category-title">Color</div>
+    <div class="tools-grid">
+      <a class="tool-card" href="https://jbenedict.com/tools/colorformats">
+        <span class="tool-name">Color Format Converter</span>
+        <span class="tool-desc">Convert between HEX, RGB, HSL, and CMYK color formats</span>
+      </a>
+      <a class="tool-card" href="https://jbenedict.com/tools/gradientgen">
+        <span class="tool-name">Gradient Generator</span>
+        <span class="tool-desc">Create and export linear, radial, and corner CSS gradients</span>
+      </a>
+      <a class="tool-card" href="https://jbenedict.com/tools/harmonygen">
+        <span class="tool-name">Harmony Generator</span>
+        <span class="tool-desc">Generate complementary, triadic, analogous, and other color harmonies</span>
+      </a>
+      <a class="tool-card" href="https://jbenedict.com/tools/paletteextract">
+        <span class="tool-name">Palette Extractor</span>
+        <span class="tool-desc">Extract a dominant color palette from any uploaded image</span>
+      </a>
+      <a class="tool-card" href="https://jbenedict.com/tools/palettegen">
+        <span class="tool-name">Palette Generator</span>
+        <span class="tool-desc">Build and export a color palette from your own hand-picked colors</span>
+      </a>
+      <a class="tool-card" href="https://jbenedict.com/tools/colorpicker">
+        <span class="tool-name">Pixel Picker</span>
+        <span class="tool-desc">Upload an image and sample the color of any pixel with HEX, RGB, and HSL readout</span>
+      </a>
+    </div>
+  </section>
+
+  <section class="category-section" id="text">
     <div class="category-title">Text</div>
     <div class="tools-grid">
       <a class="tool-card" href="https://jbenedict.com/tools/textdifference">
-        <div class="tool-card-header">
-          <span class="tool-name">Text Difference Comparator</span>
-          
-        </div>
+        <span class="tool-name">Text Difference Comparator</span>
         <span class="tool-desc">Paste two blocks of text and see a highlighted diff of what changed</span>
       </a>
       <a class="tool-card" href="https://jbenedict.com/tools/wordcount">
-        <div class="tool-card-header">
-          <span class="tool-name">Word Counter</span>
-          
-        </div>
+        <span class="tool-name">Word Counter</span>
         <span class="tool-desc">Count words, characters, sentences, paragraphs, and reading time</span>
       </a>
       <a class="tool-card" href="https://jbenedict.com/tools/textscratch">
-        <div class="tool-card-header">
-          <span class="tool-name">Text Scratchpad</span>
-          
-        </div>
+        <span class="tool-name">Text Scratchpad</span>
         <span class="tool-desc">Freeform text area with case conversion, sorting, find and replace, and more</span>
       </a>
-      <a class="tool-card" href="https://jbenedict.com/tools/pdfrasterize">
-        <div class="tool-card-header">
-          <span class="tool-name">PDF Rasterizer</span>
-          
-        </div>
-        <span class="tool-desc">Flatten PDFs to image-based, uneditable files - strips fonts, text layers, and metadata</span>
-      </a>
-      <a class="tool-card" href="https://jbenedict.com/tools/pdfpng">
-        <div class="tool-card-header">
-          <span class="tool-name">PDF / PNG Converter</span>
-          
-        </div>
-        <span class="tool-desc">Convert PDFs to PNG images or combine PNG images into a PDF</span>
-      </a>
-      <a class="tool-card" href="https://jbenedict.com/tools/pdfcombine">
-        <div class="tool-card-header">
-          <span class="tool-name">PDF Combiner</span>
-          
-        </div>
-        <span class="tool-desc">Merge multiple PDFs into one - drag to reorder before combining</span>
-      </a>
     </div>
-  </div>
+  </section>
 
-  <div class="category-section" data-category="code">
-    <div class="category-title">Code &amp; Data</div>
+  <section class="category-section" id="dev">
+    <div class="category-title">Developer</div>
     <div class="tools-grid">
       <a class="tool-card" href="https://jbenedict.com/tools/barcodegen">
-        <div class="tool-card-header">
-          <span class="tool-name">Barcode Generator</span>
-          
-        </div>
+        <span class="tool-name">Barcode Generator</span>
         <span class="tool-desc">Generate barcodes in common formats including Code 128, EAN, UPC, and more</span>
       </a>
       <a class="tool-card" href="https://jbenedict.com/tools/qrgen">
-        <div class="tool-card-header">
-          <span class="tool-name">QR Generator</span>
-          
-        </div>
+        <span class="tool-name">QR Generator</span>
         <span class="tool-desc">Generate scannable QR codes from any URL or text string</span>
       </a>
       <a class="tool-card" href="https://jbenedict.com/tools/encodedecode">
-        <div class="tool-card-header">
-          <span class="tool-name">Encoding Tools</span>
-          
-        </div>
+        <span class="tool-name">Encoding Tools</span>
         <span class="tool-desc">Encode and decode Base64, URL, Hex, Binary, and generate MD5/SHA hashes</span>
       </a>
       <a class="tool-card" href="https://jbenedict.com/tools/timeconvert">
-        <div class="tool-card-header">
-          <span class="tool-name">Time Converter</span>
-          
-        </div>
+        <span class="tool-name">Time Converter</span>
         <span class="tool-desc">Convert Unix timestamps, timezones, calculate durations, and humanize time</span>
       </a>
-      <a class="tool-card" href="https://jbenedict.com/tools/hackertyper">
-        <div class="tool-card-header">
-          <span class="tool-name">Hacker Typer</span>
+    </div>
+  </section>
 
-        </div>
-        <span class="tool-desc">Type anything and look like you're hacking into a mainframe</span>
-      </a>
+  <section class="category-section" id="fun">
+    <div class="category-title">Theatre &amp; Fun</div>
+    <div class="tools-grid">
       <a class="tool-card" href="https://jbenedict.com/tools/dmxdip">
-        <div class="tool-card-header">
-          <span class="tool-name">DMX Dip Switch Calculator</span>
-
-        </div>
+        <span class="tool-name">DMX Dip Switch Calculator</span>
         <span class="tool-desc">Enter a DMX address and see which dip switches to flip up or down, or click switches to get the address</span>
       </a>
+      <a class="tool-card" href="https://jbenedict.com/tools/hackertyper">
+        <span class="tool-name">Hacker Typer</span>
+        <span class="tool-desc">Type anything and look like you're hacking into a mainframe</span>
+      </a>
     </div>
-  </div>
+  </section>
 
-  <script></script>
+  <p class="no-results" id="noResults">No tools match that. Try a shorter word.</p>
+</div>
+
+<script>
+(function () {
+  const input = document.getElementById('search');
+  const sections = [...document.querySelectorAll('.category-section')];
+  const none = document.getElementById('noResults');
+  const norm = t => t.toLowerCase().replace(/&amp;/g, '&');
+
+  // Show a count next to each category title
+  sections.forEach(sec => {
+    const n = sec.querySelectorAll('.tool-card').length;
+    const t = sec.querySelector('.category-title');
+    t.insertAdjacentHTML('beforeend', '<span class="category-count">' + n + '</span>');
+  });
+
+  function filter() {
+    const q = norm(input.value.trim());
+    let shown = 0;
+    sections.forEach(sec => {
+      const catMatch = q && norm(sec.querySelector('.category-title').firstChild.textContent).includes(q);
+      let any = 0;
+      sec.querySelectorAll('.tool-card').forEach(card => {
+        const hit = !q || catMatch || norm(card.textContent).includes(q);
+        card.style.display = hit ? '' : 'none';
+        if (hit) any++;
+      });
+      sec.style.display = any ? '' : 'none';
+      shown += any;
+    });
+    none.classList.toggle('show', shown === 0);
+  }
+  input.addEventListener('input', filter);
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      const first = [...document.querySelectorAll('.tool-card')].find(c => c.style.display !== 'none');
+      if (first) location.href = first.href;
+    }
+  });
+})();
+</script>
 
 <div id="importfooter"></div>
 </body>
