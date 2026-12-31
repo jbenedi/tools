@@ -259,7 +259,7 @@
     <div>
       <div class="section-label">Output Size</div>
       <div class="info-block">
-        <div class="info-row"><span>Diameter</span><span class="info-val" id="infoSize">—</span></div>
+        <div class="info-row"><span>Diameter</span><span class="info-val" id="infoSize">-</span></div>
       </div>
       <button class="export-btn" id="exportBtn" disabled>Download PNG</button>
     </div>
@@ -363,7 +363,7 @@ function exportImage() {
     a.href = url;
     a.download = 'circle-crop.png';
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }, 'image/png');
 }
 
