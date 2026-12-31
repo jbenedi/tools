@@ -713,7 +713,7 @@ function exportImage() {
     a.href = url;
     a.download = 'matte.png';
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }, 'image/png');
 }
 
