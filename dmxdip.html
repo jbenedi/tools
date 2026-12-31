@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DMX Dip Switch Calculator</title>
+  <script src="https://jbenedict.com/assets/js/jquery.js"></script>
+  <script src="https://jbenedict.com/assets/js/main.js" type="text/javascript" defer></script>
+  <link rel="stylesheet" media="screen" href="https://jbenedict.com/assets/css/main.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #0e0e0e;
+      color: #e0e0e0;
+      font-family: 'DM Sans', sans-serif;
+      padding-top: 115px;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .workspace {
+      display: flex;
+      height: calc(100vh - 115px - 53px);
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 280px;
+      min-width: 280px;
+      background: #161616;
+      border-right: 1px solid #2a2a2a;
+      padding: 24px 20px;
+      padding-bottom: 90px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .tool-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #888;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 4px;
+    }
+
+    .section-label {
+      font-size: 11px;
+      color: #666;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 8px;
+    }
+
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    input[type="number"] {
+      background: #1e1e1e;
+      border: 1px solid #2a2a2a;
+      border-radius: 6px;
+      color: #e0e0e0;
+      font-family: 'DM Mono', monospace;
+      font-size: 22px;
+      font-weight: 500;
+      padding: 10px 12px;
+      width: 100%;
+      outline: none;
+      transition: border-color 0.15s;
+      -moz-appearance: textfield;
+    }
+    input[type="number"]::-webkit-outer-spin-button,
+    input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+    input[type="number"]:focus { border-color: #a30b00; }
+    input[type="number"].error { border-color: #ff4444; }
+
+    .error-msg {
+      font-size: 12px;
+      color: #ff6666;
+      min-height: 16px;
+    }
+
+    .binary-display {
+      background: #1e1e1e;
+      border: 1px solid #2a2a2a;
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-family: 'DM Mono', monospace;
+      font-size: 13px;
+      color: #888;
+    }
+    .binary-display span.bit-on { color: #a30b00; font-weight: 600; }
+    .binary-display span.bit-off { color: #444; }
+
+    .bit-labels {
+      display: flex;
+      justify-content: space-between;
+      padding: 0 2px;
+      margin-top: 4px;
+    }
+    .bit-labels span {
+      font-size: 10px;
+      color: #555;
+      font-family: 'DM Mono', monospace;
+      width: 14px;
+      text-align: center;
+    }
+
+    .mode-toggle {
+      display: flex;
+      background: #1e1e1e;
+      border: 1px solid #2a2a2a;
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    .mode-btn {
+      flex: 1;
+      padding: 8px 6px;
+      font-size: 11px;
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 500;
+      color: #666;
+      background: none;
+      border: none;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.15s;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .mode-btn.active {
+      background: #a30b00;
+      color: #fff;
+    }
+
+    .info-box {
+      background: #1a1a1a;
+      border: 1px solid #2a2a2a;
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-size: 12px;
+      color: #666;
+      line-height: 1.6;
+    }
+    .info-box strong { color: #999; }
+
+    /* Canvas area */
+    .canvas-area {
+      flex: 1;
+      background:
+        radial-gradient(circle, #2a2a2a 1px, transparent 1px);
+      background-size: 24px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 32px 32px calc(70px + 32px) 32px;
+      overflow: auto;
+    }
+
+    /* Dip switch card */
+    .dip-card {
+      background: #161616;
+      border: 1px solid #2a2a2a;
+      border-radius: 12px;
+      padding: 32px 40px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 28px;
+      max-width: 760px;
+      width: 100%;
+    }
+
+    .dip-card-title {
+      font-size: 14px;
+      color: #666;
+      font-weight: 500;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    /* The physical dip switch block */
+    .dip-block {
+      background: #0a0a0a;
+      border: 2px solid #333;
+      border-radius: 8px;
+      padding: 20px 24px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.03);
+      position: relative;
+    }
+
+    .dip-block::before {
+      content: 'ON';
+      position: absolute;
+      top: 6px;
+      right: 10px;
+      font-size: 9px;
+      font-family: 'DM Mono', monospace;
+      color: #555;
+      letter-spacing: 0.1em;
+    }
+
+    .switches-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .switch-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .switch-num {
+      font-size: 10px;
+      font-family: 'DM Mono', monospace;
+      color: #555;
+    }
+
+    .switch-body {
+      width: 32px;
+      height: 56px;
+      background: #1c1c1c;
+      border: 1px solid #3a3a3a;
+      border-radius: 4px;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.15s;
+    }
+    .switch-wrap:hover .switch-body {
+      border-color: #555;
+    }
+
+    .switch-paddle {
+      position: absolute;
+      left: 3px;
+      right: 3px;
+      height: calc(50% - 3px);
+      border-radius: 3px;
+      transition: top 0.15s ease, background 0.15s;
+    }
+
+    /* OFF = paddle at bottom */
+    .switch-wrap.off .switch-paddle {
+      top: calc(50% + 2px);
+      background: #2e2e2e;
+    }
+
+    /* ON = paddle at top, red */
+    .switch-wrap.on .switch-paddle {
+      top: 2px;
+      background: #a30b00;
+      box-shadow: 0 0 8px rgba(163,11,0,0.5);
+    }
+
+    /* Divider line in switch body */
+    .switch-body::after {
+      content: '';
+      position: absolute;
+      left: 0; right: 0;
+      top: 50%;
+      height: 1px;
+      background: #2a2a2a;
+    }
+
+    .switch-value {
+      font-size: 10px;
+      font-family: 'DM Mono', monospace;
+      color: #555;
+    }
+    .switch-wrap.on .switch-value { color: #a30b00; }
+
+    .dip-block-label {
+      font-size: 11px;
+      color: #555;
+      font-family: 'DM Mono', monospace;
+      letter-spacing: 0.05em;
+    }
+
+    /* Summary row */
+    .summary-row {
+      display: flex;
+      gap: 32px;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    .summary-item {
+      text-align: center;
+    }
+    .summary-val {
+      font-family: 'DM Mono', monospace;
+      font-size: 28px;
+      font-weight: 500;
+      color: #e0e0e0;
+    }
+    .summary-val.accent { color: #a30b00; }
+    .summary-lbl {
+      font-size: 11px;
+      color: #555;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-top: 2px;
+    }
+
+    .divider { width: 1px; height: 40px; background: #2a2a2a; }
+
+    /* Reverse mode note */
+    .reverse-note {
+      font-size: 12px;
+      color: #555;
+      text-align: center;
+    }
+
+    /* Bit-to-switch map */
+    .map-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .map-chip {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+    .map-chip-top {
+      font-size: 10px;
+      font-family: 'DM Mono', monospace;
+      color: #555;
+    }
+    .map-chip-val {
+      background: #1e1e1e;
+      border: 1px solid #2a2a2a;
+      border-radius: 4px;
+      padding: 3px 7px;
+      font-size: 12px;
+      font-family: 'DM Mono', monospace;
+      color: #666;
+      min-width: 36px;
+      text-align: center;
+    }
+    .map-chip-val.on {
+      background: rgba(163,11,0,0.15);
+      border-color: #a30b00;
+      color: #e06060;
+    }
+  </style>
+</head>
+<body>
+  <div id="importheader"></div>
+
+  <div class="workspace">
+    <!-- Sidebar -->
+    <div class="sidebar">
+      <div>
+        <div class="tool-title">DMX Dip Switch</div>
+      </div>
+
+      <div class="input-group">
+        <div class="section-label">DMX Address</div>
+        <input type="number" id="addressInput" min="1" max="512" value="1" placeholder="1-512">
+        <div class="error-msg" id="errorMsg"></div>
+      </div>
+
+      <div>
+        <div class="section-label" style="margin-bottom: 8px;">Binary</div>
+        <div class="binary-display" id="binaryDisplay">-</div>
+        <div class="bit-labels" id="bitLabels"></div>
+      </div>
+
+      <div class="info-box">
+        Switch 1 = 1, SW2 = 2, SW3 = 4... SW9 = 256.<br><br>
+        Click any switch to toggle it. Address updates automatically.
+      </div>
+    </div>
+
+    <!-- Canvas area -->
+    <div class="canvas-area">
+      <div class="dip-card">
+        <div class="dip-card-title">9-Switch DMX Address Block</div>
+
+        <div class="summary-row">
+          <div class="summary-item">
+            <div class="summary-val accent" id="displayAddress">1</div>
+            <div class="summary-lbl">DMX Address</div>
+          </div>
+          <div class="divider"></div>
+          <div class="summary-item">
+            <div class="summary-val" id="displayBinary">000000001</div>
+            <div class="summary-lbl">Binary</div>
+          </div>
+          <div class="divider"></div>
+          <div class="summary-item">
+            <div class="summary-val" id="displayHex">001</div>
+            <div class="summary-lbl">Hex</div>
+          </div>
+        </div>
+
+        <div class="dip-block" id="dipBlock">
+          <div class="switches-row" id="switchesRow">
+            <!-- generated by JS -->
+          </div>
+          <div class="dip-block-label">SWITCH 1 = 1, SWITCH 9 = 256</div>
+        </div>
+
+        <div class="map-row" id="mapRow">
+          <!-- bit-value chips -->
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <div id="importfooter"></div>
+
+  <script>
+    let currentAddress = 1;
+
+    // SW1=1, SW2=2, SW3=4 ... SW9=256
+    function switchValue(switchIndex) {
+      return Math.pow(2, switchIndex);
+    }
+
+    function buildSwitches() {
+      const row = document.getElementById('switchesRow');
+      const mapRow = document.getElementById('mapRow');
+      row.innerHTML = '';
+      mapRow.innerHTML = '';
+
+      for (let i = 0; i < 9; i++) {
+        const val = switchValue(i);
+        const isOn = (currentAddress & val) !== 0;
+
+        // Physical switch
+        const wrap = document.createElement('div');
+        wrap.className = 'switch-wrap ' + (isOn ? 'on' : 'off');
+        wrap.dataset.index = i;
+        wrap.onclick = () => toggleSwitch(i);
+
+        const num = document.createElement('div');
+        num.className = 'switch-num';
+        num.textContent = i + 1;
+
+        const body = document.createElement('div');
+        body.className = 'switch-body';
+        const paddle = document.createElement('div');
+        paddle.className = 'switch-paddle';
+        body.appendChild(paddle);
+
+        const valLabel = document.createElement('div');
+        valLabel.className = 'switch-value';
+        valLabel.textContent = val;
+
+        wrap.appendChild(num);
+        wrap.appendChild(body);
+        wrap.appendChild(valLabel);
+        row.appendChild(wrap);
+
+        // Map chip
+        const chip = document.createElement('div');
+        chip.className = 'map-chip';
+        const chipTop = document.createElement('div');
+        chipTop.className = 'map-chip-top';
+        chipTop.textContent = 'SW' + (i + 1);
+        const chipVal = document.createElement('div');
+        chipVal.className = 'map-chip-val' + (isOn ? ' on' : '');
+        chipVal.textContent = isOn ? val : '-';
+        chip.appendChild(chipTop);
+        chip.appendChild(chipVal);
+        mapRow.appendChild(chip);
+      }
+
+    }
+
+    function updateDisplay() {
+      document.getElementById('displayAddress').textContent = currentAddress;
+      const bin = currentAddress.toString(2).padStart(9, '0');
+      document.getElementById('displayBinary').textContent = bin;
+      document.getElementById('displayHex').textContent = currentAddress.toString(16).toUpperCase().padStart(3, '0');
+
+      // Sidebar binary with colored bits
+      const binaryEl = document.getElementById('binaryDisplay');
+      let html = '';
+      for (let i = 8; i >= 0; i--) {
+        const bit = (currentAddress >> i) & 1;
+        html += `<span class="${bit ? 'bit-on' : 'bit-off'}">${bit}</span>`;
+      }
+      binaryEl.innerHTML = html;
+
+      // Bit position labels (MSB to LSB)
+      const labelsEl = document.getElementById('bitLabels');
+      let lblHtml = '';
+      for (let i = 8; i >= 0; i--) {
+        lblHtml += `<span>${Math.pow(2,i)}</span>`;
+      }
+      labelsEl.innerHTML = lblHtml;
+    }
+
+    function toggleSwitch(index) {
+      const val = switchValue(index);
+      const newAddr = currentAddress ^ val; // toggle the bit
+      if (newAddr >= 1 && newAddr <= 512) {
+        currentAddress = newAddr;
+        document.getElementById('addressInput').value = currentAddress;
+        document.getElementById('errorMsg').textContent = '';
+        document.getElementById('addressInput').classList.remove('error');
+        buildSwitches();
+        updateDisplay();
+      }
+    }
+
+    document.getElementById('addressInput').addEventListener('input', function() {
+      const val = parseInt(this.value);
+      const errEl = document.getElementById('errorMsg');
+      if (isNaN(val) || val < 1 || val > 512) {
+        errEl.textContent = 'Enter 1 - 512';
+        this.classList.add('error');
+        return;
+      }
+      errEl.textContent = '';
+      this.classList.remove('error');
+      currentAddress = val;
+      buildSwitches();
+      updateDisplay();
+    });
+
+    // Init
+    buildSwitches();
+    updateDisplay();
+  </script>
+</body>
+</html>
